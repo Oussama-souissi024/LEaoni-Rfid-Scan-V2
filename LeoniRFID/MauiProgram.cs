@@ -1,10 +1,8 @@
 using CommunityToolkit.Maui;
-using LeoniRFID.Helpers;
 using LeoniRFID.Services;
 using LeoniRFID.ViewModels;
 using LeoniRFID.Views;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Http;
 
 namespace LeoniRFID;
 
