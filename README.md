@@ -1,407 +1,310 @@
-# 📡 LEONI RFID — Suivi et Traçabilité Industrielle en Production
+# 📡 LEONI RFID — Industrial Equipment Tracking & Traceability
 
 ![.NET MAUI](https://img.shields.io/badge/.NET_MAUI_9-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=c-sharp&logoColor=white)
 ![Zebra](https://img.shields.io/badge/Zebra_MC3300x-000000?style=for-the-badge&logo=zebra-technologies&logoColor=white)
-![Production](https://img.shields.io/badge/🏭_EN_PRODUCTION-FF6B00?style=for-the-badge)
+![Production](https://img.shields.io/badge/🏭_IN_PRODUCTION-FF6B00?style=for-the-badge)
 
-> **Projet de Fin d'Études (PFE) — Ingénierie Logiciel / Développement Mobile Industriel**
+> **Projet de Fin d'Études (PFE) — Software Engineering / Industrial Mobile Development**
 >
-> *Application conçue et développée pour le compte de **LEONI Wiring Systems**.*
+> *Application designed and developed for **LEONI Wiring Systems**.*
 
 ---
 
-## ⚠️ Application en Production Réelle
+## ⚠️ Production-Grade Application
 
-> **IMPORTANT** : Cette application **n'est pas un prototype académique**. Elle est **directement déployée et utilisée en production** sur les chaînes de fabrication de l'usine LEONI.
+> **IMPORTANT**: This application is **NOT an academic prototype**. It is **directly deployed and used in production** on LEONI's manufacturing lines.
 >
-> Le projet répond à un **besoin réel et urgent** de l'usine : remplacer les processus manuels de suivi des équipements (fiches papier, fichiers Excel éparpillés, saisies manuelles sujettes aux erreurs) par une solution digitale fiable exploitant la **technologie RFID UHF**.
+> It addresses a **real and urgent factory need**: replacing manual equipment tracking processes (paper forms, scattered Excel files, error-prone manual entries) with a reliable digital solution leveraging **UHF RFID technology**.
 >
-> Les techniciens et agents de maintenance sur le terrain utilisent cette application **quotidiennement** sur des terminaux durcis Zebra MC3300x pour scanner les machines, signaler les pannes, gérer les interventions de maintenance et générer des rapports d'activité.
+> Technicians and maintenance agents use this application **daily** on ruggedized Zebra MC3300x terminals to scan equipment, report defects, manage maintenance interventions with real-time chronometers, and generate activity reports.
 >
-> Chaque fonctionnalité développée a été validée en conditions réelles de production avant d'être intégrée, et le code a été conçu avec les exigences de fiabilité et de robustesse qu'impose un environnement industriel opérationnel.
+> Every feature has been validated under real production conditions before integration. The code is built with the reliability and robustness requirements that an operational industrial environment demands.
 
 ---
 
-## 📖 Contexte du Projet
+## 📖 Project Context
 
-Ce projet s'inscrit dans le cadre d'un **Projet de Fin d'Études (PFE)**, mais sa portée dépasse largement le cadre académique. Son objectif principal est de **digitaliser et fiabiliser** la gestion, l'installation et la maintenance des équipements industriels (machines, moules) sur les chaînes de production de LEONI.
+This project is part of a **Projet de Fin d'Études (PFE)**, but its scope extends well beyond academics. Its main objective is to **digitize and make reliable** the management, installation, and maintenance of industrial equipment (machines, molds) on LEONI's production lines.
 
-### Problématique Industrielle
+### Industrial Problem
 
-L'usine LEONI fait face à des défis concrets de gestion de son parc machines :
+- **No traceability**: no reliable history of maintenance interventions or equipment movements.
+- **Manual entries**: tedious and error-prone (paper forms, unsynchronized Excel spreadsheets).
+- **Unmeasurable maintenance response times** — impossible to know the real duration of interventions.
+- **Limited visibility** for production managers on the real-time state of the machine fleet.
 
-- **Traçabilité inexistante** : aucun historique fiable des interventions de maintenance, des installations, ou des déplacements d'équipements.
-- **Saisies manuelles** fastidieuses et sources d'erreurs humaines (fiches papier, tableurs Excel non synchronisés).
-- **Temps de réponse maintenance** non mesurable — impossible de connaître la durée réelle des interventions.
-- **Visibilité limitée** pour les responsables de production sur l'état réel du parc machines en temps réel.
-- **Perte de productivité** liée à l'absence d'outil centralisé de suivi.
+### Deployed Solution
 
-### Solution Déployée
-
-L'application remplace ces processus manuels par une **identification instantanée via RFID UHF**. Déployée sur des **terminaux durcis Zebra MC3300x** équipés d'antennes RFID, elle permet aux opérateurs de :
-
-- Scanner un équipement en approchant le lecteur RFID (précision élevée, sans contact visuel nécessaire).
-- Mettre à jour le statut de la machine en temps réel (En Marche → Panne → Maintenance → Réparé).
-- Mesurer avec précision le temps d'intervention grâce à un **chronomètre persistant** (sauvegardé en base de données).
-- Assurer une **traçabilité complète** de chaque action effectuée (qui, quoi, quand).
+The application replaces manual processes with **instant identification via UHF RFID**. Deployed on **Zebra MC3300x ruggedized terminals** with RFID antennas, it allows operators to scan equipment, update statuses in real-time, measure intervention times precisely, and ensure complete traceability.
 
 ---
 
-## 🎯 Fonctionnalités Complètes
+## 🎯 Complete Features
 
-### 🔐 Authentification & Sécurité
-- **Connexion sécurisée** via Supabase Auth (session persistante, tokens JWT).
-- **Système Zero-Knowledge Password** : l'administrateur crée un compte avec un mot de passe temporaire aléatoire qu'il ne connaît pas. L'utilisateur définit lui-même son mot de passe à la première connexion.
-- **Verrouillage post-configuration** : une fois le mot de passe défini (`must_change_password = false`), le mécanisme de première connexion est verrouillé.
-- **Désactivation de compte** : un administrateur peut désactiver un compte sans le supprimer.
+### 🔐 Authentication & Security
+- **Secure login** via Supabase Auth (persistent session, JWT tokens).
+- **Zero-Knowledge Password system**: admin creates accounts with random temporary passwords. Users define their own password on first login.
+- **Post-setup lockout**: once password is set (`must_change_password = false`), the first-login mechanism is locked.
+- **Account deactivation**: admin can disable accounts without deletion.
 
-### 👥 Gestion des Rôles (RBAC — Role-Based Access Control)
+### 👥 Role-Based Access Control (RBAC)
 
-Trois rôles distincts avec des permissions différenciées, contrôlées **côté client** (visibilité des menus) **et côté serveur** (Row Level Security PostgreSQL) :
-
-| Rôle | Permissions |
+| Role | Permissions |
 |------|-------------|
-| **👷 Technicien** | Scanner les machines, signaler les pannes (Running → Broken), consulter le dashboard et les rapports. |
-| **🔧 Agent Maintenance** | Tout ce qu'un Technicien fait + démarrer/terminer les interventions de maintenance (Broken → InMaintenance → Running) avec chronomètre. |
-| **👑 Administrateur** | Accès complet : gestion des utilisateurs, import/export Excel, page d'administration, toutes les fonctions Maintenance. |
+| **👷 Technician** | Scan machines, report defects (Active → Defect), view dashboard and reports. |
+| **🔧 Maintenance Agent** | All Technician permissions + start/end maintenance interventions (Defect → InMaintenance → Active) with persistent chronometer + notes. |
+| **👑 Administrator** | Full access: user management, department CRUD, import/export Excel, all Maintenance functions. |
 
-### 📡 Intégration Matérielle Native (Zebra DataWedge)
-- Exploitation directe du module **DataWedge** des PDA Zebra via les **Intents Android** (`BroadcastReceiver`).
-- **Aucun SDK lourd** requis — communication légère via le système d'intents natif Android.
-- Compilation conditionnelle `#if ANDROID` pour le code spécifique à la plateforme.
-- Mode **Mock/Simulation** intégré pour le développement et les tests sans matériel physique.
+### 📡 Native Hardware Integration (Zebra DataWedge)
+- Direct exploitation of Zebra PDA **DataWedge** module via **Android Intents** (`BroadcastReceiver`).
+- **No heavy SDK** required — lightweight communication via native Android intent system.
+- Conditional compilation `#if ANDROID` for platform-specific code.
+- Built-in **Mock/Simulation mode** for development without physical hardware.
 
-### 📊 Scanner RFID Intelligent
-- Analyse automatisée des codes **EPC (Electronic Product Code)**.
-- Recherche instantanée de la machine correspondante dans Supabase.
-- **Enregistrement de nouvelles machines** à la volée si le tag est inconnu.
-- Workflow de statuts complet avec traçabilité de chaque changement :
+### 📊 Intelligent RFID Scanner
+- Automated analysis of **EPC (Electronic Product Code)** tags.
+- Instant machine lookup in Supabase by `tag_reference`.
+- **Register new machines** on-the-fly if tag is unknown (created with Passive status).
+- **Auto-maintenance prompt**: when a Maintenance agent scans a Defect machine, the app automatically proposes to start maintenance.
+- Complete status workflow with traceability:
   ```
-  Running (✅ En Marche)
-      ↓ [Technicien : Signaler Panne]
-  Broken (🔴 En Panne)
-      ↓ [Agent Maintenance : Commencer]
-  InMaintenance (🔧 Maintenance en cours) ← Chronomètre activé
-      ↓ [Agent Maintenance : Terminer]
-  Running (✅ En Marche) ← Durée enregistrée
+  Active (✅)  →  Defect (🔴)  →  InMaintenance (🔧)  →  Active (✅)
+       [Technician]      [Maintenance Agent]       [Maintenance Agent]
+  
+  Additional statuses: Passive (⏸️), Scrapped (❌),
+  TransferDone (🔄), TransferOngoing (🔃), TransferAvailable (📦)
   ```
 
-### 🔧 Module Maintenance Dédié
-- Page exclusive pour les agents de maintenance et administrateurs.
-- **Vue consolidée** : liste des machines en panne + machines en cours de maintenance.
-- **Chronomètre persistant** : le timer est calculé depuis `started_at` en base de données. Si l'application est fermée et rouverte, le timer reprend exactement là où il en était.
-- **Enregistrement automatique** de chaque session : heure de début, heure de fin, durée en minutes, technicien responsable.
+### 🔧 Dedicated Maintenance Module
+- **Hub page**: lists Defect machines + machines under active maintenance + recent completed sessions.
+- **Dedicated session page** (`MaintenanceSessionPage`): navigated via `machineId` query parameter.
+- **Diagnostic notes** at start + **closing notes** at end of each intervention.
+- **Persistent chronometer**: timer calculated from `started_at` in database. If the app is closed and reopened, the timer resumes exactly where it was.
+- **Automatic recording**: start time, end time, duration in minutes, responsible technician, notes.
 
-### 📈 Dashboard Analytique Temps Réel
-- Statistiques globales : total machines, répartition par statut (Running, Broken, InMaintenance, Paused, Removed).
-- Répartition par département (LTN1, LTN2, LTN3).
-- Journal des **10 derniers événements RFID** avec horodatage.
-- Informations utilisateur connecté (nom, rôle, initiales).
-- Indicateur de synchronisation cloud.
+### 📈 Real-Time Analytics Dashboard
+- Global statistics: total machines, breakdown by status (Active, Defect, InMaintenance, Passive, Scrapped, Transfer*).
+- Journal of **10 most recent RFID events** with timestamps.
+- Connected user info (name, role, initials).
+- Cloud sync indicator.
+- Quick navigation buttons to Scan, Machines, Maintenance, Reports, Admin.
 
-### 📋 Reporting & Export Excel
-- **Rapport Machines** : filtrage multicritère (département, statut, plage de dates).
-- **Rapport Maintenance** : historique complet des interventions avec durées calculées.
-- **Statistiques agrégées** : nombre total d'interventions, durée moyenne, durée cumulée.
-- **Export Excel natif** via `ClosedXML` : fichier professionnel à 2 onglets (Machines + Événements RFID) avec coloration automatique des statuts.
-- **Partage système** : le fichier exporté est partageable via l'API Share native d'Android.
+### 🏭 Department Management (Admin)
+- Full CRUD for departments/plants (code, name, description).
+- Departments loaded dynamically from Supabase (`departments` table).
+- Plants: MH, SB, MS, MN, LTN1, LTN2, LTN3.
 
-### 📥 Import Excel (Administration)
-- Import massif de machines depuis un fichier Excel fourni par LEONI.
-- Normalisation automatique des statuts et des départements.
-- Génération de fichier Excel de test pour la validation.
+### 📋 Reporting & Excel Export
+- **Machine Report**: multi-criteria filtering (department, status, date range).
+- **Maintenance Report**: complete intervention history with calculated durations.
+- **Aggregated statistics**: total interventions, average duration, cumulative duration.
+- **Native Excel export** via `ClosedXML`: professional 2-sheet file (Machines + RFID Events) with automatic status coloring.
+- **System sharing**: exported file shareable via Android's native Share API.
 
-### 👤 Gestion des Utilisateurs (Administration)
-- Création de nouveaux comptes via l'API Admin de Supabase.
-- Modification des rôles (Technician ↔ Maintenance ↔ Admin).
-- Activation/Désactivation de comptes.
+### 📥 Excel Import (Admin)
+- Bulk machine import from Excel files provided by LEONI.
+- Automatic normalization of statuses and departments.
+- Test Excel file generation for validation.
+
+### 👤 User Management (Admin)
+- Account creation via Supabase Admin API.
+- Role modification (Technician ↔ Maintenance ↔ Admin).
+- Account activation/deactivation.
 
 ---
 
-## 🛠️ Stack Technologique & Architecture
-
-Le code du projet a été conçu avec une approche **Clean Architecture** stricte, documenté de manière pédagogique pour la soutenance.
+## 🛠️ Technology Stack & Architecture
 
 ### Technologies
 
-| Composant | Technologie | Version | Rôle |
-|-----------|-------------|---------|------|
-| **Framework Mobile** | .NET MAUI | 9.0.30 | UI multiplateforme (ciblé Android) |
-| **Backend (BaaS)** | Supabase | — | Auth, PostgreSQL, RLS, API REST |
-| **Langage** | C# | .NET 9 | Logique métier, ViewModels, Services |
-| **UI** | XAML | — | Interfaces déclaratives avec DataBinding |
-| **ORM** | Postgrest C# | via supabase-csharp 0.16.2 | Mapping objet-relationnel |
-| **MVVM Toolkit** | CommunityToolkit.Mvvm | 8.3.2 | ObservableProperty, RelayCommand |
-| **UI Toolkit** | CommunityToolkit.Maui | 9.1.1 | Animations, Converters, Behaviours |
-| **Excel** | ClosedXML | 0.104.2 | Import/Export de fichiers Excel |
-| **JSON** | Newtonsoft.Json | 13.0.3 | Sérialisation (requis par Supabase) |
-| **Matériel** | Zebra DataWedge | — | Intégration RFID via Intents Android |
+| Component | Technology | Version |
+|-----------|------------|---------|
+| **Mobile Framework** | .NET MAUI | 9.0.30 |
+| **Backend (BaaS)** | Supabase (Local Docker / Cloud) | — |
+| **Language** | C# | .NET 9 |
+| **UI** | XAML | — |
+| **ORM** | Postgrest C# | via supabase-csharp 0.16.2 |
+| **MVVM Toolkit** | CommunityToolkit.Mvvm | 8.3.2 |
+| **UI Toolkit** | CommunityToolkit.Maui | 9.1.1 |
+| **Excel** | ClosedXML | 0.104.2 |
+| **JSON** | Newtonsoft.Json | 13.0.3 |
+| **Hardware** | Zebra DataWedge | — |
 
 ### Design Pattern — MVVM (Model-View-ViewModel)
 
-Séparation rigoureuse entre l'UI XAML et la logique métier C# :
-
 ```
-┌──────────────────────────────────────────────────────────┐
-│  View (XAML)                                             │
-│  "Dumb Views" — Aucune logique métier.                   │
-│  Uniquement du DataBinding bidirectionnel.                │
-├──────────────────────────────────────────────────────────┤
-│  ViewModel (C#)                                          │
-│  Le "cerveau" de chaque écran.                           │
-│  ObservableProperties, RelayCommands, validation.        │
-├──────────────────────────────────────────────────────────┤
-│  Model (C#)                                              │
-│  Représentation des données + mapping ORM Postgrest.     │
-│  Propriétés calculées [JsonIgnore] pour l'affichage.     │
-├──────────────────────────────────────────────────────────┤
-│  Service (C#)                                            │
-│  Accès réseau (SupabaseService), abstraction matérielle  │
-│  (IRfidService), utilitaires (ExcelService).             │
-└──────────────────────────────────────────────────────────┘
+View (XAML)      → "Dumb Views" — no business logic, only bidirectional DataBinding.
+ViewModel (C#)   → The "brain" of each screen: ObservableProperties, RelayCommands.
+Model (C#)       → Data representation + Postgrest ORM mapping + [JsonIgnore] computed properties.
+Service (C#)     → Network access (SupabaseService), hardware abstraction (IRfidService), utilities (ExcelService).
 ```
 
-### Injection de Dépendances (DI)
+### Dependency Injection (MauiProgram.cs)
 
-Utilisation du container natif Microsoft (enregistré dans `MauiProgram.cs`) :
+- **Singleton**: `SupabaseService`, `IRfidService`, `ExcelService` — shared instance (DB connection, user session).
+- **Transient**: All 12 ViewModels + 11 Pages — fresh instance per navigation.
 
-- **Singleton** : `SupabaseService`, `IRfidService`, `ExcelService` — une seule instance partagée (connexion DB, session utilisateur).
-- **Transient** : Tous les ViewModels et Pages — une nouvelle instance vierge à chaque navigation (pas de données résiduelles).
+### Security (Dual Layer)
 
-### Sécurité (Double Couche)
+1. **Front-End RBAC**: Dynamic menu visibility in `AppShell.xaml.cs` via `UpdateAdminVisibility()`.
+2. **Back-End RLS**: Row Level Security policies in PostgreSQL.
 
-1. **Sécurité Front-End (RBAC)** : Visibilité dynamique des menus dans `AppShell.xaml.cs` via `UpdateAdminVisibility()`. Les onglets Admin et Maintenance sont masqués/affichés selon le rôle.
-2. **Sécurité Back-End (RLS)** : Politiques Row Level Security dans PostgreSQL — même si un menu est visible, les données sont protégées côté serveur.
+### Infrastructure
+
+- **Local Supabase (Docker)** on LAN `192.168.1.122:8000` for factory validation with Zebra.
+- **Cloud Supabase** available for remote access.
+- Scripts included: `start-supabase.ps1`, `stop-supabase.ps1`, `backup-supabase.ps1`, `restore-supabase.ps1`, `configure-supabase-env.ps1`, `fix-supabase-auth.ps1`.
 
 ---
 
-## 📂 Structure du Répertoire
+## 📂 Project Structure
 
 ```text
 LeoniRFID/
-├── LeoniRFID.sln                      # Solution Visual Studio
-├── README.md                          # Ce fichier
-├── READY_TO_TEST.txt                  # Guide de test rapide
-├── run-app.bat                        # Script de lancement automatisé
-├── run-emulator.ps1                   # Script de lancement émulateur
+├── LeoniRFID.sln
+├── README.md
+├── init-schema.sql / setup_db.sql / deploy-student-pc.sql    # DB schemas
+├── start-supabase.ps1 / stop-supabase.ps1                    # Docker Supabase
+├── backup-supabase.ps1 / restore-supabase.ps1                # Backup/Restore
 │
-├── LeoniRFID/                         # Projet .NET MAUI principal
-│   ├── MauiProgram.cs                 # Point d'entrée DI (Singleton/Transient)
-│   ├── App.xaml(.cs)                  # Configuration globale de l'app
-│   ├── AppShell.xaml(.cs)             # Navigation Shell + RBAC dynamique
+├── LeoniRFID/                          # .NET MAUI Project
+│   ├── MauiProgram.cs                  # DI entry point (Singleton/Transient)
+│   ├── App.xaml(.cs)                   # Global app configuration
+│   ├── AppShell.xaml(.cs)              # Shell navigation + dynamic RBAC
 │   │
-│   ├── Models/                        # Représentation des données (ORM Postgrest)
-│   │   ├── Machine.cs                 # Machine industrielle (tag, statut, dept)
-│   │   ├── Profile.cs                 # Profil utilisateur (rôle, mot de passe)
-│   │   ├── ScanEvent.cs               # Événement de scan RFID (traçabilité)
-│   │   ├── MaintenanceSession.cs      # Session de maintenance (chrono, durée)
-│   │   └── Department.cs              # Département (LTN1, LTN2, LTN3)
+│   ├── Models/ (5 files)
+│   │   ├── Machine.cs                  # Equipment (tag_reference, serial_number, plant, area, equipment_status, year_of_construction, immobilisation_number, cao_number)
+│   │   ├── Profile.cs                  # User profile (role, must_change_password)
+│   │   ├── ScanEvent.cs                # RFID scan traceability
+│   │   ├── MaintenanceSession.cs       # Maintenance session (chrono, duration, notes)
+│   │   └── Department.cs               # Department/Plant (code, name, description)
 │   │
-│   ├── ViewModels/                    # Logique métier de chaque écran
-│   │   ├── BaseViewModel.cs           # Classe de base (IsBusy, ErrorMessage)
-│   │   ├── LoginViewModel.cs          # Auth + Zero-Knowledge Password
-│   │   ├── DashboardViewModel.cs      # Statistiques temps réel
-│   │   ├── ScanViewModel.cs           # Cœur métier : scan RFID + workflow
-│   │   ├── MaintenanceViewModel.cs    # Module maintenance dédié + chrono
-│   │   ├── MachineListViewModel.cs    # Liste des machines par département
-│   │   ├── MachineDetailViewModel.cs  # Détail d'une machine + historique
-│   │   ├── ReportViewModel.cs         # Rapports filtrés + export Excel
-│   │   ├── AdminViewModel.cs          # Import Excel + administration
-│   │   └── UserManagementViewModel.cs # Gestion des comptes utilisateurs
+│   ├── ViewModels/ (12 files)
+│   │   ├── BaseViewModel.cs            # Base class (IsBusy, ErrorMessage, SuccessMessage)
+│   │   ├── LoginViewModel.cs           # Auth + Zero-Knowledge Password
+│   │   ├── DashboardViewModel.cs       # Real-time statistics + navigation
+│   │   ├── ScanViewModel.cs            # Core: RFID scan + workflow + auto-maintenance prompt
+│   │   ├── MaintenanceViewModel.cs     # Maintenance hub (lists + navigation to session)
+│   │   ├── MaintenanceSessionViewModel.cs  # Dedicated session page (chrono + diagnostic notes)
+│   │   ├── MachineListViewModel.cs     # Machine list with multi-filter (status, plant, search)
+│   │   ├── MachineDetailViewModel.cs   # Machine detail + edit + quick status change
+│   │   ├── ReportViewModel.cs          # Filtered reports + Excel export
+│   │   ├── AdminViewModel.cs           # Excel import + administration
+│   │   ├── UserManagementViewModel.cs  # User account management
+│   │   └── DepartmentViewModel.cs      # Department CRUD (Admin only)
 │   │
-│   ├── Views/                         # Interfaces XAML (9 pages)
-│   │   ├── LoginPage.xaml(.cs)
-│   │   ├── DashboardPage.xaml(.cs)
-│   │   ├── ScanPage.xaml(.cs)
-│   │   ├── MaintenancePage.xaml(.cs)
-│   │   ├── MachineListPage.xaml(.cs)
-│   │   ├── MachineDetailPage.xaml(.cs)
-│   │   ├── ReportPage.xaml(.cs)
-│   │   ├── AdminPage.xaml(.cs)
-│   │   └── UserManagementPage.xaml(.cs)
+│   ├── Views/ (11 pages, 22 files)
+│   │   ├── LoginPage, DashboardPage, ScanPage
+│   │   ├── MaintenancePage, MaintenanceSessionPage
+│   │   ├── MachineListPage, MachineDetailPage
+│   │   ├── ReportPage, AdminPage, UserManagementPage
+│   │   └── DepartmentPage
 │   │
-│   ├── Services/                      # Couche d'accès aux données et matériel
-│   │   ├── SupabaseService.cs         # CRUD Supabase (Auth, Machines, Events, Maintenance)
-│   │   ├── IRfidService.cs            # Interface d'abstraction RFID
-│   │   ├── RfidService.cs             # Implémentation (DataWedge + Mock)
-│   │   └── ExcelService.cs            # Import/Export Excel (ClosedXML)
+│   ├── Services/ (4 files)
+│   │   ├── SupabaseService.cs          # Full CRUD (Auth, Machines, Events, Maintenance, Departments, Users)
+│   │   ├── IRfidService.cs / RfidService.cs  # RFID abstraction (DataWedge + Mock)
+│   │   └── ExcelService.cs             # Import/Export Excel (ClosedXML)
 │   │
-│   ├── Helpers/                       # Utilitaires transversaux
-│   │   ├── Constants.cs               # URLs Supabase, rôles, statuts, intents Zebra
-│   │   └── Converters.cs              # ValueConverters XAML (Bool→Visibility, etc.)
+│   ├── Helpers/
+│   │   ├── Constants.cs                # Supabase URLs/keys, roles, statuses, plants, Zebra intents
+│   │   └── Converters.cs               # XAML ValueConverters
 │   │
-│   ├── Platforms/Android/             # Code natif Android uniquement
-│   │   └── DataWedgeIntentReceiver    # BroadcastReceiver pour les scans Zebra
-│   │
-│   └── Resources/                     # Assets visuels
-│       ├── Styles/                    # Colors.xaml, Styles.xaml (Design System LEONI)
-│       ├── Fonts/                     # OpenSans, Roboto
-│       └── Images/                    # Icônes et images
+│   └── Platforms/Android/              # Native Android code (DataWedgeIntentReceiver)
 │
-└── Oussama modification/             # Documentation pédagogique détaillée
-    ├── GuideImplementation.md         # Guide d'implémentation pas-à-pas
-    ├── IntegrationZebraRfid.md        # Documentation intégration matérielle Zebra
-    ├── PassagePhase1Phase2.md         # Évolution Phase 1 → Phase 2
-    ├── Philosophie-de-mot-de-passe.md # Explication du système Zero-Knowledge
-    ├── Mecanisme.md                   # Mécanismes internes de l'application
-    ├── architecture.md                # Documentation architecturale
-    ├── implementation.md              # Détails d'implémentation
-    ├── amélioration.md                # Pistes d'amélioration futures
-    ├── ProjectDocumentation.md        # Documentation projet globale
-    └── ChangementAppliquerParOussama.md # Journal des modifications
+└── Oussama modification/              # Pedagogical documentation (10 files)
+    ├── GuideImplementation.md, IntegrationZebraRfid.md
+    ├── PassagePhase1Phase2.md, Philosophie-de-mot-de-passe.md
+    ├── architecture.md, implementation.md, amélioration.md
+    └── Mecanisme.md, ProjectDocumentation.md, ChangementAppliquerParOussama.md
 ```
 
 ---
 
-## 🏭 Workflow de Production (Usage Réel en Usine)
+## 🏭 Production Workflow
 
-Voici le workflow quotidien tel qu'il est utilisé par les équipes de LEONI :
-
-### 1. Début de Service
+### 1. Technician: Report a Defect
 ```
-Technicien/Agent → Ouvre l'app sur le Zebra → Connexion
-                                                ↓
-                                          Dashboard avec
-                                        état du parc machines
+Scan machine (RFID) → Machine found (Active) → Click "Report Defect"
+    → Status: Active → Defect (saved + ScanEvent logged)
+    → Machine appears in Maintenance module
 ```
 
-### 2. Scan d'une Machine (Technicien)
+### 2. Maintenance Agent: Intervention
 ```
-Approche le Zebra MC3300x → DataWedge capture l'EPC → Intent Android
-    ↓
-BroadcastReceiver → RfidService.TagScanned → ScanViewModel.ProcessEpcAsync()
-    ↓
-Recherche Supabase → Machine trouvée/non trouvée
-    ↓
-Affichage fiche machine + boutons contextuels selon le rôle
-```
-
-### 3. Signalement de Panne (Technicien)
-```
-Machine "Running" → Technicien clique "Signaler Panne"
-    ↓
-Statut → "Broken" (enregistré en DB + ScanEvent de traçabilité)
-    ↓
-La machine apparaît dans le module Maintenance
+Open Maintenance page → See Defect machines → Tap machine
+    → MaintenanceSessionPage opens → Enter diagnostic notes → Click "Start"
+    → Status: Defect → InMaintenance + Chrono starts (started_at in DB)
+    → Perform physical repair
+    → Enter closing notes → Click "End"
+    → Status: InMaintenance → Active + Duration recorded + Session archived
 ```
 
-### 4. Intervention (Agent Maintenance)
+### 3. Reporting
 ```
-Machine "Broken" → Agent clique "Commencer Maintenance"
-    ↓
-Statut → "InMaintenance" + Chronomètre démarré (started_at enregistré en DB)
-    ↓
-Agent effectue la réparation physique
-    ↓
-Agent clique "Terminer Maintenance"
-    ↓
-Statut → "Running" + Durée calculée + Session archivée
-```
-
-### 5. Reporting (Fin de Service / Hebdomadaire)
-```
-Admin/Technicien → Page Rapports → Filtres (département, dates, statut)
-    ↓
-Rapport Machines + Rapport Maintenance avec statistiques
-    ↓
-Export Excel → Fichier partagé via WhatsApp/Email/Drive
+Reports page → Filters (department, dates, status)
+    → Machine Report + Maintenance Report with statistics
+    → Export Excel → Share via Android Share API
 ```
 
 ---
 
-## 🚀 Installation & Prérequis
+## 🚀 Installation & Prerequisites
 
-### Matériel / Logiciels Nécessaires
+| Component | Required | Details |
+|-----------|----------|---------|
+| **IDE** | Visual Studio 2022 | v17.8+ with .NET MAUI workload |
+| **SDK** | .NET 9 SDK | Auto-installed with VS |
+| **Production Terminal** | Zebra MC3300x | RFID UHF + DataWedge configured |
+| **Test Terminal** | Android phone (API 21+) | Mock mode for testing without RFID |
+| **Backend** | Supabase (Local Docker or Cloud) | SQL scripts provided |
 
-| Composant | Requis | Détails |
-|-----------|--------|---------|
-| **IDE** | [Visual Studio 2022](https://visualstudio.microsoft.com/) | Version 17.8+ avec le workflow **.NET MAUI** activé |
-| **SDK** | .NET 9 SDK | Installé automatiquement avec Visual Studio |
-| **Terminal Production** | PDA Zebra MC3300x | Avec module RFID UHF + DataWedge configuré |
-| **Terminal Test** | Smartphone Android (API 21+) | L'app propose un mode Mock pour les tests sans matériel RFID |
-| **Émulateur** | Android Emulator | Pour le développement sans appareil physique |
-| **Cloud** | Projet Supabase | PostgreSQL + Auth + RLS (script SQL fourni) |
-
-### Configuration Locale
-
-1. **Cloner** le repository :
-   ```bash
-   git clone <repository-url>
-   ```
-
-2. **Ouvrir** la solution `LeoniRFID.sln` dans Visual Studio.
-
-3. **Vérifier les clés Supabase** dans `Helpers/Constants.cs` :
-   - `SupabaseUrl` : URL du projet Supabase.
-   - `SupabaseAnonKey` : Clé publique (client-side).
-   - `SupabaseServiceRoleKey` : Clé de service (administrative, utilisée pour le Zero-Knowledge Password et la gestion des utilisateurs).
-
-4. **Compiler et lancer** :
-   - Mode **Debug — Android Local Device** pour un appareil physique connecté.
-   - Mode **Debug — Android Emulator** pour le développement.
-
-5. **Configuration DataWedge (Zebra uniquement)** :
-   - Créer un profil DataWedge pour l'app `com.leoni.rfid.production`.
-   - Activer le plugin RFID et configurer l'output en Intent Broadcast.
-   - Voir la documentation détaillée dans `Oussama modification/IntegrationZebraRfid.md`.
+### Local Setup
+1. Clone the repository.
+2. Open `LeoniRFID.sln` in Visual Studio.
+3. Verify Supabase keys in `Helpers/Constants.cs`.
+4. Compile and launch in **Debug — Android Local Device** or Emulator.
+5. For Zebra: configure DataWedge profile for `com.leoni.rfid.production` (see `IntegrationZebraRfid.md`).
 
 ---
 
-## 📊 Base de Données (Schéma Supabase / PostgreSQL)
+## 📊 Database Schema (Supabase / PostgreSQL)
 
 ```sql
--- Tables principales
-profiles             -- Utilisateurs (id UUID, full_name, role, is_active, must_change_password)
-machines             -- Parc machines (id, tag_id, name, department, status, dates)
-scan_events          -- Journal de traçabilité (tag_id, machine_id, user_id, event_type, timestamp)
-maintenance_sessions -- Sessions de maintenance (machine_id, technician_id, started_at, ended_at, duration_minutes)
-departments          -- Départements (LTN1, LTN2, LTN3)
+profiles             -- Users (id UUID, full_name, role, is_active, must_change_password)
+machines             -- Equipment (id, tag_reference, standard_equipment_name, plant, area, serial_number, immobilisation_number, cao_number, year_of_construction, equipment_status)
+scan_events          -- Traceability journal (tag_id, machine_id, user_id, event_type, timestamp, notes)
+maintenance_sessions -- Maintenance sessions (machine_id, technician_id, started_at, ended_at, duration_minutes, notes)
+departments          -- Departments/Plants (code, name, description)
 ```
 
-### Politiques RLS (Row Level Security)
-- Les techniciens peuvent lire toutes les machines mais ne peuvent modifier que via les endpoints autorisés.
-- La clé `ServiceRoleKey` est utilisée pour les opérations administratives (création de comptes, bypass RLS pour le check de première connexion).
-
 ---
 
-## 🎓 Note Académique & Pédagogique
+## 📈 Project Metrics
 
-Dans le cadre de la formation et de la validation des acquis, **l'intégralité du code source a été minutieusement commentée** grâce à des balises d'en-têtes et des commentaires in-line marqués `🎓 Pédagogie PFE`.
-
-Ces notes expliquent en situation réelle tous les concepts avancés manipulés par le projet :
-
-- **Cycle de vie** des composants MAUI et Android.
-- **MVVM** : séparation Model-View-ViewModel avec CommunityToolkit.
-- **Injection de Dépendances** : Singleton vs Transient, container natif Microsoft.
-- **Data Binding** : liaison bidirectionnelle XAML ↔ ViewModel.
-- **Converters XAML** : transformation de données pour l'affichage.
-- **BroadcastReceivers natifs** : réception des intents Android (DataWedge Zebra).
-- **Compilation conditionnelle** : `#if ANDROID` pour le code spécifique plateforme.
-- **Appels REST directs** : bypass RLS via HttpClient avec ServiceRoleKey.
-- **ORM Postgrest** : mapping C# ↔ PostgreSQL avec attributs `[Table]`, `[Column]`, `[PrimaryKey]`.
-
-Le dossier `Oussama modification/` contient **10 documents pédagogiques** détaillés couvrant l'architecture, l'implémentation, l'intégration matérielle, et la philosophie de sécurité du projet.
-
----
-
-## 📈 Métriques du Projet
-
-| Métrique | Valeur |
-|----------|--------|
-| **Pages/Écrans** | 9 (Login, Dashboard, Scan, Maintenance, MachineList, MachineDetail, Report, Admin, UserManagement) |
-| **ViewModels** | 10 (dont BaseViewModel partagé) |
+| Metric | Value |
+|--------|-------|
+| **Pages/Screens** | 11 (Login, Dashboard, Scan, Maintenance, MaintenanceSession, MachineList, MachineDetail, Report, Admin, UserManagement, Department) |
+| **ViewModels** | 12 |
 | **Models** | 5 (Machine, Profile, ScanEvent, MaintenanceSession, Department) |
 | **Services** | 4 (SupabaseService, RfidService, IRfidService, ExcelService) |
-| **Tables Supabase** | 5 |
-| **Rôles RBAC** | 3 (Technician, Maintenance, Admin) |
-| **Statuts Machine** | 5 (Running, Broken, InMaintenance, Paused, Removed) |
-| **Documents pédagogiques** | 10 |
-| **Framework** | .NET MAUI 9.0 ciblé Android (arm64-v8a, armeabi-v7a) |
+| **Equipment Statuses** | 7 (Active, Passive, Defect, InMaintenance, Scrapped, TransferDone, TransferOngoing, TransferAvailable) |
+| **RBAC Roles** | 3 (Technician, Maintenance, Admin) |
+| **Plants/Sites** | 7 (MH, SB, MS, MN, LTN1, LTN2, LTN3) |
+| **Pedagogical docs** | 10 |
+| **Target** | Android (arm64-v8a, armeabi-v7a) |
 
 ---
 
-**🏭 Développé dans le cadre d'un Projet de Fin d'Études — Déployé en production chez LEONI Wiring Systems.**
-*Encadré par : Oussama Souissi*
+## 🎓 Academic & Pedagogical Note
+
+All source code has been **thoroughly commented** with `🎓 Pédagogie PFE` tags explaining: MAUI lifecycle, MVVM pattern, Dependency Injection (Singleton vs Transient), DataBinding, XAML Converters, Android BroadcastReceivers, conditional compilation (`#if ANDROID`), direct REST calls with ServiceRoleKey, and Postgrest ORM mapping.
+
+The `Oussama modification/` folder contains **10 detailed pedagogical documents** covering architecture, implementation, hardware integration, and security philosophy.
+
+---
+
+**🏭 Developed as a Projet de Fin d'Études — Deployed in production at LEONI Wiring Systems.**
+*Supervised by: Oussama Souissi*
