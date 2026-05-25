@@ -11,9 +11,9 @@ namespace LeoniRFID.ViewModels;
 // Accessible uniquement aux administrateurs via le contrôle RBAC dans AppShell.
 public partial class DepartmentViewModel : BaseViewModel
 {
-    private readonly SupabaseService _supabase;
+    private readonly IDataService _supabase;
 
-    public DepartmentViewModel(SupabaseService supabase)
+    public DepartmentViewModel(IDataService supabase)
     {
         _supabase = supabase;
         Title = "Departments";

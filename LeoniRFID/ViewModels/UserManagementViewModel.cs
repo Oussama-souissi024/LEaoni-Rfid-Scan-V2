@@ -8,9 +8,9 @@ namespace LeoniRFID.ViewModels;
 
 public partial class UserManagementViewModel : BaseViewModel
 {
-    private readonly SupabaseService _supabase;
+    private readonly IDataService _supabase;
 
-    public UserManagementViewModel(SupabaseService supabase)
+    public UserManagementViewModel(IDataService supabase)
     {
         _supabase = supabase;
         Title = "User Management";

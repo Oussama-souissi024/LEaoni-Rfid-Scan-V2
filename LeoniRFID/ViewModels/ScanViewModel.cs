@@ -14,9 +14,9 @@ namespace LeoniRFID.ViewModels;
 public partial class ScanViewModel : BaseViewModel
 {
     private readonly IRfidService    _rfid;
-    private readonly SupabaseService _supabase;
+    private readonly IDataService _supabase;
 
-    public ScanViewModel(SupabaseService supabase, IRfidService rfid)
+    public ScanViewModel(IDataService supabase, IRfidService rfid)
     {
         _supabase = supabase;
         _rfid = rfid;

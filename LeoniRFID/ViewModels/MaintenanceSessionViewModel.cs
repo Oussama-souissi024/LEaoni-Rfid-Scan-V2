@@ -16,9 +16,9 @@ namespace LeoniRFID.ViewModels;
 [QueryProperty(nameof(MachineId), "machineId")]
 public partial class MaintenanceSessionViewModel : BaseViewModel
 {
-    private readonly SupabaseService _supabase;
+    private readonly IDataService _supabase;
 
-    public MaintenanceSessionViewModel(SupabaseService supabase)
+    public MaintenanceSessionViewModel(IDataService supabase)
     {
         _supabase = supabase;
         Title = "Maintenance Session";

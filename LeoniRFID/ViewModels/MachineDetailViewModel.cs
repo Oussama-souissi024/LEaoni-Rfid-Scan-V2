@@ -14,9 +14,9 @@ namespace LeoniRFID.ViewModels;
 [QueryProperty(nameof(MachineId), "machineId")]
 public partial class MachineDetailViewModel : BaseViewModel
 {
-    private readonly SupabaseService _supabase;
+    private readonly IDataService _supabase;
 
-    public MachineDetailViewModel(SupabaseService supabase)
+    public MachineDetailViewModel(IDataService supabase)
     {
         _supabase = supabase;
         Title = "Machine Details";

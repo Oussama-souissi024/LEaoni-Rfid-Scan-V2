@@ -11,9 +11,9 @@ namespace LeoniRFID.ViewModels;
 // Il charge les statistiques en temps réel depuis Supabase et gère la navigation.
 public partial class DashboardViewModel : BaseViewModel
 {
-    private readonly SupabaseService _supabase;
+    private readonly IDataService _supabase;
 
-    public DashboardViewModel(SupabaseService supabase)
+    public DashboardViewModel(IDataService supabase)
     {
         _supabase = supabase;
         Title = "Dashboard";

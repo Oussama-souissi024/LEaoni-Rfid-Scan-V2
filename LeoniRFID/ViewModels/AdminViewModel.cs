@@ -16,10 +16,10 @@ namespace LeoniRFID.ViewModels;
 // mais délègue le travail réel aux Services (SupabaseService, ExcelService).
 public partial class AdminViewModel : BaseViewModel
 {
-    private readonly SupabaseService _supabase;
+    private readonly IDataService _supabase;
     private readonly ExcelService    _excel;
 
-    public AdminViewModel(SupabaseService supabase, ExcelService excel)
+    public AdminViewModel(IDataService supabase, ExcelService excel)
     {
         _supabase = supabase;
         _excel = excel;

@@ -12,10 +12,10 @@ namespace LeoniRFID.ViewModels;
 // 2. Rapport Maintenance : historique des interventions avec durées
 public partial class ReportViewModel : BaseViewModel
 {
-    private readonly SupabaseService _supabase;
+    private readonly IDataService _supabase;
     private readonly ExcelService    _excel;
 
-    public ReportViewModel(SupabaseService supabase, ExcelService excel)
+    public ReportViewModel(IDataService supabase, ExcelService excel)
     {
         _supabase = supabase;
         _excel = excel;

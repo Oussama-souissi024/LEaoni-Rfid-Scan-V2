@@ -11,10 +11,10 @@ namespace LeoniRFID.ViewModels;
 // Affiche toutes les machines avec filtrage par statut, nom et département
 public partial class MachineListViewModel : BaseViewModel
 {
-    private readonly SupabaseService _supabase;
+    private readonly IDataService _supabase;
     private List<Machine> _allMachines = [];
 
-    public MachineListViewModel(SupabaseService supabase)
+    public MachineListViewModel(IDataService supabase)
     {
         _supabase = supabase;
         Title = "Machine List";

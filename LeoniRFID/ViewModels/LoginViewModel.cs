@@ -10,9 +10,9 @@ namespace LeoniRFID.ViewModels;
 
 public partial class LoginViewModel : BaseViewModel
 {
-    private readonly SupabaseService _supabase;
+    private readonly IDataService _supabase;
 
-    public LoginViewModel(SupabaseService supabase)
+    public LoginViewModel(IDataService supabase)
     {
         _supabase = supabase;
         Title = "LEONI Login";

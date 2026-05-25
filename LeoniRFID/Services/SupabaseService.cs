@@ -3,7 +3,7 @@ using LeoniRFID.Models;
 
 namespace LeoniRFID.Services;
 
-public class SupabaseService
+public class SupabaseService : IDataService
 {
     private readonly Supabase.Client _client;
     private Profile? _currentProfile;

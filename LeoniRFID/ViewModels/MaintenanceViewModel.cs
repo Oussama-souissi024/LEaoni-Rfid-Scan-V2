@@ -14,9 +14,9 @@ namespace LeoniRFID.ViewModels;
 // pour gérer l'intervention (chronomètre, notes, changement de statut).
 public partial class MaintenanceViewModel : BaseViewModel
 {
-    private readonly SupabaseService _supabase;
+    private readonly IDataService _supabase;
 
-    public MaintenanceViewModel(SupabaseService supabase)
+    public MaintenanceViewModel(IDataService supabase)
     {
         _supabase = supabase;
         Title = "Maintenance";

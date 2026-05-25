@@ -1,4 +1,5 @@
 using CommunityToolkit.Maui;
+using LeoniRFID.Helpers;
 using LeoniRFID.Services;
 using LeoniRFID.ViewModels;
 using LeoniRFID.Views;
@@ -29,11 +30,21 @@ public static class MauiProgram
             });
 
         // ── Services (La Couche Logique & Accès aux données) ──────────────────
-        // 🎓 Pédagogie PFE : Pourquoi "AddSingleton" ?
-        // Un "Singleton" signifie que l'application ne créera qu'une seule instance de ce service 
-        // pendant toute sa durée de vie. C'est crucial pour SupabaseService car on veut 
-        // garder la même connexion à la base de données et la même session utilisateur partout.
-        builder.Services.AddSingleton<SupabaseService>();
+        // 🎓 Pédagogie PFE : Switch Online/Offline
+        // Le flag UseOfflineMode dans Constants.cs détermine si l'app utilise
+        // Supabase (réseau) ou SQLite (stockage local sur le Zebra).
+        // Les ViewModels reçoivent IDataService — ils ne savent pas quelle
+        // implémentation est utilisée. C'est le principe de l'Inversion de Dépendances.
+        if (Constants.UseOfflineMode)
+        {
+            builder.Services.AddSingleton<IDataService, SqliteDataService>();
+        }
+        else
+        {
+            builder.Services.AddSingleton<IDataService, SupabaseService>();
+        }
+
+        // Le service RFID reste IDENTIQUE — DataWedge fonctionne sans réseau
         builder.Services.AddSingleton<IRfidService, RfidService>();
         builder.Services.AddSingleton<ExcelService>();
 
@@ -57,7 +68,7 @@ public static class MauiProgram
         // ── Pages (Les Vues Graphiques XAML) ──────────────────────────────────
         // 🎓 Pédagogie PFE : Injection de Dépendances
         // C'est ce mécanisme central (Dependency Injection) qui permet à MAUI de lier automatiquement
-        // `LoginPage` à `LoginViewModel` et à `SupabaseService` sans qu'on ait besoin de faire `new ...()`.
+        // `LoginPage` à `LoginViewModel` et à `IDataService` sans qu'on ait besoin de faire `new ...()`.
         builder.Services.AddTransient<LoginPage>();
         builder.Services.AddTransient<DashboardPage>();
         builder.Services.AddTransient<ScanPage>();

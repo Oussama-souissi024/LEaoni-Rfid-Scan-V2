@@ -89,7 +89,7 @@ public partial class AppShell : Shell
     {
         // On récupère le SupabaseService manuellement via _services car AppShell n'utilise
         // pas toujours l'injection de dépendances standard de façon directe.
-        var supabase = _services.GetService<SupabaseService>();
+        var supabase = _services.GetService<IDataService>();
         bool isAdmin = supabase?.IsAdmin ?? false;
         bool isMaintenance = supabase?.IsMaintenance ?? false;
 
@@ -126,7 +126,7 @@ public partial class AppShell : Shell
 
     private async void OnLogoutClicked(object sender, EventArgs e)
     {
-        var supabase = _services.GetService<SupabaseService>();
+        var supabase = _services.GetService<IDataService>();
         if (supabase is not null) await supabase.LogoutAsync();
         FlyoutIsPresented = false;
         await GoToAsync("//login");

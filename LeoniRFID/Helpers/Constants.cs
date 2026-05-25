@@ -44,4 +44,8 @@ public static class Constants
     // ── Intégration Zebra DataWedge (intents)
     public const string DataWedgeAction     = "com.symbol.datawedge.api.ACTION";
     public const string DataWedgeEpcData    = "com.symbol.datawedge.data_string";
+
+    // ── Mode Offline (SQLite) ──
+    // Mettre à true pour utiliser SQLite au lieu de Supabase (test offline sur Zebra)
+    public const bool UseOfflineMode = true;
 }
