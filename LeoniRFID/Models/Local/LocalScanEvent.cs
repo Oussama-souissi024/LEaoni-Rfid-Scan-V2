@@ -16,18 +16,19 @@ public class LocalScanEvent
     public string EventType { get; set; } = "Scan";
     public DateTime Timestamp { get; set; } = DateTime.UtcNow;
     public string? Notes { get; set; }
+    public string? ScannerId { get; set; }
 
     public ScanEvent ToModel() => new()
     {
         Id = Id, TagId = TagId, MachineId = MachineId,
         UserId = UserId, EventType = EventType,
-        Timestamp = Timestamp, Notes = Notes
+        Timestamp = Timestamp, Notes = Notes, ScannerId = ScannerId
     };
 
     public static LocalScanEvent FromModel(ScanEvent e) => new()
     {
         Id = e.Id, TagId = e.TagId, MachineId = e.MachineId,
         UserId = e.UserId, EventType = e.EventType,
-        Timestamp = e.Timestamp, Notes = e.Notes
+        Timestamp = e.Timestamp, Notes = e.Notes, ScannerId = e.ScannerId
     };
 }

@@ -30,19 +30,10 @@ public static class MauiProgram
             });
 
         // ── Services (La Couche Logique & Accès aux données) ──────────────────
-        // 🎓 Pédagogie PFE : Switch Online/Offline
-        // Le flag UseOfflineMode dans Constants.cs détermine si l'app utilise
-        // Supabase (réseau) ou SQLite (stockage local sur le Zebra).
-        // Les ViewModels reçoivent IDataService — ils ne savent pas quelle
-        // implémentation est utilisée. C'est le principe de l'Inversion de Dépendances.
-        if (Constants.UseOfflineMode)
-        {
-            builder.Services.AddSingleton<IDataService, SqliteDataService>();
-        }
-        else
-        {
-            builder.Services.AddSingleton<IDataService, SupabaseService>();
-        }
+        // 🎓 Pédagogie PFE : Base de Données Locale UNIQUE
+        // L'application est maintenant configurée pour utiliser UNIQUEMENT SQLite (100% Offline)
+        // La dépendance IDataService est résolue vers SqliteDataService.
+        builder.Services.AddSingleton<IDataService, SqliteDataService>();
 
         // Le service RFID reste IDENTIQUE — DataWedge fonctionne sans réseau
         builder.Services.AddSingleton<IRfidService, RfidService>();

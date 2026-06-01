@@ -138,7 +138,8 @@ public partial class ScanViewModel : BaseViewModel
                     MachineId = FoundMachine.Id,
                     UserId = _supabase.CurrentProfile?.Id,
                     EventType = "Scan",
-                    Timestamp = DateTime.UtcNow
+                    Timestamp = DateTime.UtcNow,
+                    ScannerId = Constants.AllowedScannerId
                 };
                 await _supabase.SaveScanEventAsync(scanEvent);
 
@@ -219,7 +220,8 @@ public partial class ScanViewModel : BaseViewModel
                     UserId = _supabase.CurrentProfile?.Id,
                     EventType = "Registered",
                     Notes = $"New machine registered: {NewMachineName}",
-                    Timestamp = DateTime.UtcNow
+                    Timestamp = DateTime.UtcNow,
+                    ScannerId = Constants.AllowedScannerId
                 };
                 await _supabase.SaveScanEventAsync(scanEvent);
             }
@@ -263,7 +265,8 @@ public partial class ScanViewModel : BaseViewModel
                 UserId = _supabase.CurrentProfile?.Id,
                 EventType = Constants.StatusBroken,
                 Notes = "Machine reported as defective by technician",
-                Timestamp = DateTime.UtcNow
+                Timestamp = DateTime.UtcNow,
+                ScannerId = Constants.AllowedScannerId
             };
             await _supabase.SaveScanEventAsync(scanEvent);
 
@@ -304,7 +307,8 @@ public partial class ScanViewModel : BaseViewModel
                 UserId = _supabase.CurrentProfile?.Id,
                 EventType = Constants.StatusInMaintenance,
                 Notes = "Maintenance started",
-                Timestamp = DateTime.UtcNow
+                Timestamp = DateTime.UtcNow,
+                ScannerId = Constants.AllowedScannerId
             };
             await _supabase.SaveScanEventAsync(scanEvent);
 
@@ -350,7 +354,8 @@ public partial class ScanViewModel : BaseViewModel
                 UserId = _supabase.CurrentProfile?.Id,
                 EventType = Constants.StatusRunning,
                 Notes = $"Maintenance ended — Duration: {_currentSession.DurationDisplay}",
-                Timestamp = DateTime.UtcNow
+                Timestamp = DateTime.UtcNow,
+                ScannerId = Constants.AllowedScannerId
             };
             await _supabase.SaveScanEventAsync(scanEvent);
 
@@ -394,7 +399,8 @@ public partial class ScanViewModel : BaseViewModel
                 UserId = _supabase.CurrentProfile?.Id,
                 EventType = status,
                 Notes = $"Status changed to {status} from PDA",
-                Timestamp = DateTime.UtcNow
+                Timestamp = DateTime.UtcNow,
+                ScannerId = Constants.AllowedScannerId
             };
             await _supabase.SaveScanEventAsync(scanEvent);
 

@@ -37,9 +37,10 @@ public class RfidService : IRfidService
 #endif
     }
 
-    private void OnTagReceived(object? sender, string epc)
+    private void OnTagReceived(object? sender, (string Tag, string ScannerId) args)
     {
-        TagScanned?.Invoke(this, epc.Trim().ToUpperInvariant());
+        // 🎓 Pédagogie PFE : Propager le Tag (et l'ID du scanner, bien qu'on l'ignore ici pour simplifier l'UI)
+        TagScanned?.Invoke(this, args.Tag.Trim().ToUpperInvariant());
     }
 
     /// <summary>

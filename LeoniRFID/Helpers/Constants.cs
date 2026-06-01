@@ -10,10 +10,12 @@ public static class Constants
     // 🎓 Pédagogie PFE : Pour la validation avec le Zebra MC3300x sur le réseau local de LEONI.
     // Le Zebra doit être connecté au même réseau WiFi que ce PC.
     // Pour repasser en Cloud : remplacer l'URL et les clés par celles de slxcwjgargafbvnitact.supabase.co
+    // ── IDENTIFIANT MATÉRIEL DU LECTEUR ZEBRA (Pour le blocage spécifique)
+    public const string AllowedScannerId = "MC3300R243465230219";
+
+    // (Supabase URLs conservés uniquement pour historique, non utilisés en 100% SQLite)
     public const string SupabaseUrl = "http://192.168.1.122:8000";
-    // Clé publique (anon) — générée localement pour l'instance Docker
     public const string SupabaseAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3NzY3MDY3MjUsImlzcyI6InN1cGFiYXNlIiwiZXhwIjoyMDkyMDY2NzI1LCJyb2xlIjoiYW5vbiJ9.9Ih9WSOMJxCeTSzYUmOTNYPcsm82suLqON5DeO0qgaI";
-    // Clé de service (service_role) — générée localement pour l'instance Docker
     public const string SupabaseServiceRoleKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3NzY3MDY3MjUsImlzcyI6InN1cGFiYXNlIiwiZXhwIjoyMDkyMDY2NzI1LCJyb2xlIjoic2VydmljZV9yb2xlIn0.IPwblUTo1d53u6Zo48EaOgGqlfxb6xHwyDunhMYVo5E";
 
     // ── Rôles utilisateurs

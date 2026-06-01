@@ -32,6 +32,10 @@ public class ScanEvent : BaseModel
     [Column("notes")]
     public string? Notes { get; set; }
 
+    // 🎓 L'identifiant spécifique du scanner physique Zebra
+    [Column("scanner_id")]
+    public string? ScannerId { get; set; }
+
     // 🎓 Propriétés calculées pour l'affichage XAML
     // [JsonIgnore] empêche Supabase de les envoyer à la DB
     [JsonIgnore]

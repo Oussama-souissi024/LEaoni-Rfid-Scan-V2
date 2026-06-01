@@ -1,637 +1,13 @@
-# 🗄️ SQLite — Mode Offline (Version Test Sans Synchronisation)
+# 🗄️ SQLite — Mode 100% Offline avec Verrouillage Matériel
 
-> **Objectif** : Créer une version de test 100% offline de LeoniRFID utilisant SQLite comme stockage local.  
-> **Pas de synchronisation** avec Supabase pour le moment — on valide d'abord que le scan Zebra + stockage local fonctionne correctement.
-
----
-
-## 🔑 Compte Admin Par Défaut
-
-Un profil administrateur est pré-configuré **à la fois dans Supabase et dans SQLite** pour garantir un accès immédiat :
-
-| Champ | Valeur |
-|-------|--------|
-| **Email** | `Admin@leoni.com` |
-| **Mot de passe** | `Admin@1234` |
-| **Rôle** | `Admin` |
-| **Nom complet** | `Administrateur LEONI` |
-
-### Script SQL Supabase (à exécuter une seule fois)
-
-```sql
--- 1. Créer l'utilisateur dans auth.users
-INSERT INTO auth.users (id, email, encrypted_password, email_confirmed_at, role, aud, created_at, updated_at)
-VALUES (
-    gen_random_uuid(),
-    'Admin@leoni.com',
-    crypt('Admin@1234', gen_salt('bf')),
-    now(),
-    'authenticated',
-    'authenticated',
-    now(),
-    now()
-);
-
--- 2. Créer le profil correspondant
-INSERT INTO public.profiles (id, full_name, role, is_active, must_change_password)
-SELECT id, 'Administrateur LEONI', 'Admin', true, false
-FROM auth.users
-WHERE email = 'Admin@leoni.com';
-```
-
-> **⚠️ Ce compte sert pour les tests et la démonstration.** En production, changer le mot de passe immédiatement.
+> **État actuel** : L'application fonctionne **exclusivement avec SQLite**. Supabase n'est plus utilisé.  
+> **Scanner autorisé** : `MC3300R243465230219` (Zebra MC3300xR spécifique de l'usine LEONI).
 
 ---
 
-## 📋 Checklist Globale
+## 🔑 Comptes utilisateurs pré-configurés
 
-| # | Étape | Statut |
-|---|-------|--------|
-| 1 | Installer les packages NuGet | ⬜ |
-| 2 | Créer les modèles SQLite locaux | ⬜ |
-| 3 | Créer `SqliteDatabaseService` | ⬜ |
-| 4 | Créer `IDataService` (interface commune) | ⬜ |
-| 5 | Adapter `SupabaseService` → implémenter `IDataService` | ⬜ |
-| 6 | Créer `SqliteDataService` → implémenter `IDataService` | ⬜ |
-| 7 | Modifier `MauiProgram.cs` (switch online/offline) | ⬜ |
-| 8 | Configurer DataWedge sur le Zebra MC3300x | ⬜ |
-| 9 | Seed de données de test dans SQLite | ⬜ |
-| 10 | Tester le workflow complet offline | ⬜ |
-
----
-
-## 🏗️ Architecture Offline
-
-```
-┌─────────────────────────────────────────────────┐
-│                   .NET MAUI App                  │
-├──────────┬──────────────────────────────────────┤
-│  Views   │  ViewModels (inchangés)              │
-│  (XAML)  │  Utilisent IDataService              │
-├──────────┴──────────────────────────────────────┤
-│              IDataService (interface)            │
-├─────────────────┬───────────────────────────────┤
-│ SupabaseService │  SqliteDataService            │
-│ (mode online)   │  (mode offline — SQLite)      │
-├─────────────────┴───────────────────────────────┤
-│  Zebra MC3300x → DataWedge → BroadcastReceiver  │
-│  (IRfidService — inchangé)                      │
-└─────────────────────────────────────────────────┘
-```
-
----
-
-## Étape 1 — Packages NuGet
-
-Ajouter dans `LeoniRFID.csproj` :
-
-```xml
-<PackageReference Include="sqlite-net-pcl" Version="1.9.172" />
-<PackageReference Include="SQLitePCLRaw.bundle_green" Version="2.1.10" />
-```
-
-> **⚠️ Important pour Zebra** : Le projet a déjà `<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>` — c'est nécessaire pour que les binaires natifs SQLite soient inclus dans l'APK.
-
----
-
-## Étape 2 — Modèles SQLite Locaux
-
-Créer le dossier `Models/Local/` avec des modèles décorés pour `sqlite-net-pcl`.
-
-### `Models/Local/LocalMachine.cs`
-
-```csharp
-using SQLite;
-
-namespace LeoniRFID.Models.Local;
-
-[Table("machines")]
-public class LocalMachine
-{
-    [PrimaryKey, AutoIncrement]
-    public int Id { get; set; }
-
-    [Indexed]
-    public string TagReference { get; set; } = string.Empty;
-
-    public string StandardEquipmentName { get; set; } = string.Empty;
-    public string Plant { get; set; } = string.Empty;
-    public string Area { get; set; } = string.Empty;
-    public string SerialNumber { get; set; } = string.Empty;
-    public string ImmobilisationNumber { get; set; } = string.Empty;
-    public string? CaoNumber { get; set; }
-    public int YearOfConstruction { get; set; }
-    public string EquipmentStatus { get; set; } = "Active";
-    public string? Notes { get; set; }
-    public DateTime LastUpdated { get; set; } = DateTime.UtcNow;
-
-    // Conversion vers le modèle existant
-    public Machine ToModel() => new()
-    {
-        Id = Id,
-        TagReference = TagReference,
-        StandardEquipmentName = StandardEquipmentName,
-        Plant = Plant,
-        Area = Area,
-        SerialNumber = SerialNumber,
-        ImmobilisationNumber = ImmobilisationNumber,
-        CaoNumber = CaoNumber,
-        YearOfConstruction = YearOfConstruction,
-        EquipmentStatus = EquipmentStatus,
-        Notes = Notes,
-        LastUpdated = LastUpdated
-    };
-
-    public static LocalMachine FromModel(Machine m) => new()
-    {
-        Id = m.Id,
-        TagReference = m.TagReference,
-        StandardEquipmentName = m.StandardEquipmentName,
-        Plant = m.Plant,
-        Area = m.Area,
-        SerialNumber = m.SerialNumber,
-        ImmobilisationNumber = m.ImmobilisationNumber,
-        CaoNumber = m.CaoNumber,
-        YearOfConstruction = m.YearOfConstruction,
-        EquipmentStatus = m.EquipmentStatus,
-        Notes = m.Notes,
-        LastUpdated = m.LastUpdated
-    };
-}
-```
-
-### `Models/Local/LocalScanEvent.cs`
-
-```csharp
-using SQLite;
-
-namespace LeoniRFID.Models.Local;
-
-[Table("scan_events")]
-public class LocalScanEvent
-{
-    [PrimaryKey, AutoIncrement]
-    public int Id { get; set; }
-
-    [Indexed]
-    public string TagId { get; set; } = string.Empty;
-
-    public int MachineId { get; set; }
-    public string? UserId { get; set; }
-    public string EventType { get; set; } = "Scan";
-    public DateTime Timestamp { get; set; } = DateTime.UtcNow;
-    public string? Notes { get; set; }
-
-    public ScanEvent ToModel() => new()
-    {
-        Id = Id, TagId = TagId, MachineId = MachineId,
-        UserId = UserId, EventType = EventType,
-        Timestamp = Timestamp, Notes = Notes
-    };
-
-    public static LocalScanEvent FromModel(ScanEvent e) => new()
-    {
-        Id = e.Id, TagId = e.TagId, MachineId = e.MachineId,
-        UserId = e.UserId, EventType = e.EventType,
-        Timestamp = e.Timestamp, Notes = e.Notes
-    };
-}
-```
-
-### `Models/Local/LocalMaintenanceSession.cs`
-
-```csharp
-using SQLite;
-
-namespace LeoniRFID.Models.Local;
-
-[Table("maintenance_sessions")]
-public class LocalMaintenanceSession
-{
-    [PrimaryKey, AutoIncrement]
-    public int Id { get; set; }
-
-    public int MachineId { get; set; }
-    public string? TechnicianId { get; set; }
-    public DateTime StartedAt { get; set; } = DateTime.UtcNow;
-    public DateTime? EndedAt { get; set; }
-    public double? DurationMinutes { get; set; }
-    public string? Notes { get; set; }
-
-    public MaintenanceSession ToModel() => new()
-    {
-        Id = Id, MachineId = MachineId, TechnicianId = TechnicianId,
-        StartedAt = StartedAt, EndedAt = EndedAt,
-        DurationMinutes = DurationMinutes, Notes = Notes
-    };
-
-    public static LocalMaintenanceSession FromModel(MaintenanceSession s) => new()
-    {
-        Id = s.Id, MachineId = s.MachineId, TechnicianId = s.TechnicianId,
-        StartedAt = s.StartedAt, EndedAt = s.EndedAt,
-        DurationMinutes = s.DurationMinutes, Notes = s.Notes
-    };
-}
-```
-
-### `Models/Local/LocalProfile.cs`
-
-```csharp
-using SQLite;
-
-namespace LeoniRFID.Models.Local;
-
-[Table("profiles")]
-public class LocalProfile
-{
-    [PrimaryKey]
-    public string Id { get; set; } = string.Empty;
-
-    public string Email { get; set; } = string.Empty;
-    public string FullName { get; set; } = string.Empty;
-    public string Role { get; set; } = "Technician";
-    public bool IsActive { get; set; } = true;
-    public bool MustChangePassword { get; set; } = false;
-    public string Password { get; set; } = string.Empty; // Hash simple pour le mode offline
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-
-    public Profile ToModel() => new()
-    {
-        Id = Id, FullName = FullName, Role = Role,
-        IsActive = IsActive, MustChangePassword = MustChangePassword,
-        CreatedAt = CreatedAt
-    };
-}
-```
-
-### `Models/Local/LocalDepartment.cs`
-
-```csharp
-using SQLite;
-
-namespace LeoniRFID.Models.Local;
-
-[Table("departments")]
-public class LocalDepartment
-{
-    [PrimaryKey, AutoIncrement]
-    public int Id { get; set; }
-
-    public string Code { get; set; } = string.Empty;
-    public string Name { get; set; } = string.Empty;
-    public string? Description { get; set; }
-
-    public Department ToModel() => new()
-    {
-        Id = Id, Code = Code, Name = Name, Description = Description
-    };
-}
-```
-
----
-
-## Étape 3 — `SqliteDatabaseService`
-
-Créer `Services/SqliteDatabaseService.cs` :
-
-```csharp
-using SQLite;
-using LeoniRFID.Models.Local;
-
-namespace LeoniRFID.Services;
-
-public class SqliteDatabaseService
-{
-    private SQLiteAsyncConnection? _db;
-
-    private const string DbName = "leoni_rfid_offline.db3";
-
-    private const SQLiteOpenFlags Flags =
-        SQLiteOpenFlags.ReadWrite |
-        SQLiteOpenFlags.Create |
-        SQLiteOpenFlags.SharedCache;
-
-    private static string DbPath =>
-        Path.Combine(FileSystem.AppDataDirectory, DbName);
-
-    public async Task InitializeAsync()
-    {
-        if (_db is not null) return;
-
-        _db = new SQLiteAsyncConnection(DbPath, Flags);
-
-        await _db.CreateTableAsync<LocalMachine>();
-        await _db.CreateTableAsync<LocalScanEvent>();
-        await _db.CreateTableAsync<LocalMaintenanceSession>();
-        await _db.CreateTableAsync<LocalProfile>();
-        await _db.CreateTableAsync<LocalDepartment>();
-    }
-
-    public SQLiteAsyncConnection Database =>
-        _db ?? throw new InvalidOperationException("Database not initialized. Call InitializeAsync() first.");
-
-    // ── MACHINES ──
-    public async Task<List<LocalMachine>> GetAllMachinesAsync()
-    {
-        await InitializeAsync();
-        return await _db!.Table<LocalMachine>().ToListAsync();
-    }
-
-    public async Task<LocalMachine?> GetMachineByTagAsync(string tagRef)
-    {
-        await InitializeAsync();
-        return await _db!.Table<LocalMachine>()
-            .Where(m => m.TagReference == tagRef)
-            .FirstOrDefaultAsync();
-    }
-
-    public async Task<LocalMachine?> GetMachineByIdAsync(int id)
-    {
-        await InitializeAsync();
-        return await _db!.FindAsync<LocalMachine>(id);
-    }
-
-    public async Task<int> SaveMachineAsync(LocalMachine machine)
-    {
-        await InitializeAsync();
-        machine.LastUpdated = DateTime.UtcNow;
-        if (machine.Id == 0)
-            return await _db!.InsertAsync(machine);
-        else
-            return await _db!.UpdateAsync(machine);
-    }
-
-    public async Task DeleteMachineAsync(int id)
-    {
-        await InitializeAsync();
-        await _db!.DeleteAsync<LocalMachine>(id);
-    }
-
-    // ── SCAN EVENTS ──
-    public async Task<int> SaveScanEventAsync(LocalScanEvent scanEvent)
-    {
-        await InitializeAsync();
-        return await _db!.InsertAsync(scanEvent);
-    }
-
-    public async Task<List<LocalScanEvent>> GetRecentEventsAsync(int count = 20)
-    {
-        await InitializeAsync();
-        return await _db!.Table<LocalScanEvent>()
-            .OrderByDescending(e => e.Timestamp)
-            .Take(count)
-            .ToListAsync();
-    }
-
-    // ── MAINTENANCE ──
-    public async Task<int> SaveMaintenanceSessionAsync(LocalMaintenanceSession session)
-    {
-        await InitializeAsync();
-        if (session.Id == 0)
-            return await _db!.InsertAsync(session);
-        else
-            return await _db!.UpdateAsync(session);
-    }
-
-    public async Task<LocalMaintenanceSession?> GetActiveMaintenanceAsync(int machineId)
-    {
-        await InitializeAsync();
-        return await _db!.Table<LocalMaintenanceSession>()
-            .Where(s => s.MachineId == machineId && s.EndedAt == null)
-            .FirstOrDefaultAsync();
-    }
-
-    public async Task<List<LocalMaintenanceSession>> GetMaintenanceHistoryAsync(int? machineId = null)
-    {
-        await InitializeAsync();
-        var query = _db!.Table<LocalMaintenanceSession>()
-            .OrderByDescending(s => s.StartedAt);
-
-        if (machineId.HasValue)
-            return await query.Where(s => s.MachineId == machineId.Value).ToListAsync();
-
-        return await query.ToListAsync();
-    }
-
-    // ── PROFILES ──
-    public async Task<LocalProfile?> GetProfileAsync(string id)
-    {
-        await InitializeAsync();
-        return await _db!.FindAsync<LocalProfile>(id);
-    }
-
-    public async Task<List<LocalProfile>> GetAllProfilesAsync()
-    {
-        await InitializeAsync();
-        return await _db!.Table<LocalProfile>().ToListAsync();
-    }
-
-    public async Task SaveProfileAsync(LocalProfile profile)
-    {
-        await InitializeAsync();
-        var existing = await _db!.FindAsync<LocalProfile>(profile.Id);
-        if (existing is null)
-            await _db!.InsertAsync(profile);
-        else
-            await _db!.UpdateAsync(profile);
-    }
-
-    // ── DEPARTMENTS ──
-    public async Task<List<LocalDepartment>> GetDepartmentsAsync()
-    {
-        await InitializeAsync();
-        return await _db!.Table<LocalDepartment>().ToListAsync();
-    }
-
-    public async Task SaveDepartmentAsync(LocalDepartment dept)
-    {
-        await InitializeAsync();
-        if (dept.Id == 0)
-            await _db!.InsertAsync(dept);
-        else
-            await _db!.UpdateAsync(dept);
-    }
-
-    // ── SEED DATA (pour les tests) ──
-    public async Task SeedTestDataAsync()
-    {
-        await InitializeAsync();
-
-        // Ne pas re-seeder si des données existent déjà
-        var count = await _db!.Table<LocalMachine>().CountAsync();
-        if (count > 0) return;
-
-        // ── Profil Admin par défaut (miroir du compte Supabase) ──
-        await SaveProfileAsync(new LocalProfile
-        {
-            Id = "offline-admin-001",
-            Email = "Admin@leoni.com",
-            Password = "Admin@1234",
-            FullName = "Administrateur LEONI",
-            Role = "Admin",
-            IsActive = true,
-            MustChangePassword = false
-        });
-
-        // ── Profils de test supplémentaires ──
-        await SaveProfileAsync(new LocalProfile
-        {
-            Id = "offline-tech-001",
-            Email = "tech@leoni.com",
-            Password = "Tech@1234",
-            FullName = "Technicien Test",
-            Role = "Technician",
-            IsActive = true,
-            MustChangePassword = false
-        });
-
-        await SaveProfileAsync(new LocalProfile
-        {
-            Id = "offline-maint-001",
-            Email = "maint@leoni.com",
-            Password = "Maint@1234",
-            FullName = "Agent Maintenance Test",
-            Role = "Maintenance",
-            IsActive = true,
-            MustChangePassword = false
-        });
-
-        // Départements
-        var depts = new[] { ("MH", "Mateur Haut"), ("SB", "Sousse Bab"), ("LTN1", "LEONI TN 1") };
-        foreach (var (code, name) in depts)
-        {
-            await _db!.InsertAsync(new LocalDepartment { Code = code, Name = name });
-        }
-
-        // Machines de test
-        var machines = new[]
-        {
-            new LocalMachine { TagReference = "E200001234560000", StandardEquipmentName = "Presse Hydraulique A1", Plant = "MH", Area = "Zone A", SerialNumber = "SN-001", ImmobilisationNumber = "IMM-001", YearOfConstruction = 2020, EquipmentStatus = "Active" },
-            new LocalMachine { TagReference = "E200001234560001", StandardEquipmentName = "Coupe-câble B2", Plant = "SB", Area = "Zone B", SerialNumber = "SN-002", ImmobilisationNumber = "IMM-002", YearOfConstruction = 2019, EquipmentStatus = "Active" },
-            new LocalMachine { TagReference = "E200001234560002", StandardEquipmentName = "Moule Injection C3", Plant = "LTN1", Area = "Zone C", SerialNumber = "SN-003", ImmobilisationNumber = "IMM-003", YearOfConstruction = 2021, EquipmentStatus = "Defect" },
-        };
-
-        foreach (var m in machines)
-            await _db!.InsertAsync(m);
-    }
-}
-```
-
----
-
-## Étape 4 — Modifier `MauiProgram.cs`
-
-Ajouter un flag dans `Constants.cs` :
-
-```csharp
-// ── Mode Offline (SQLite) ──
-public const bool UseOfflineMode = true; // Mettre à false pour revenir à Supabase
-```
-
-Modifier `MauiProgram.cs` pour enregistrer le bon service :
-
-```csharp
-// ── Services ──
-builder.Services.AddSingleton<SqliteDatabaseService>();
-
-if (Constants.UseOfflineMode)
-{
-    // Mode offline : les ViewModels reçoivent SqliteDataService
-    // (à créer — wrapper qui expose la même API que SupabaseService)
-}
-else
-{
-    builder.Services.AddSingleton<SupabaseService>();
-}
-
-// Le service RFID reste IDENTIQUE (DataWedge fonctionne sans réseau)
-builder.Services.AddSingleton<IRfidService, RfidService>();
-```
-
----
-
-## Étape 5 — Configuration DataWedge (Zebra MC3300x)
-
-> **⚠️ C'est la configuration la plus critique.** Le scan RFID passe par DataWedge, pas par le SDK Zebra directement. Le mode offline ne change RIEN à cette configuration — DataWedge fonctionne en local sur l'appareil.
-
-### Configuration requise sur le Zebra
-
-| Paramètre | Valeur |
-|-----------|--------|
-| **Profil** | Créer un profil dédié `LeoniRFID_Offline` |
-| **Associated App** | `com.leoni.rfid.production` / `*` |
-| **RFID Input** | ✅ Enabled |
-| **RFID Hardware Key** | `Gun trigger` |
-| **Barcode Input** | ❌ Disabled (optionnel) |
-| **Keystroke Output** | ❌ Disabled |
-| **Intent Output** | ✅ Enabled |
-| **Intent Action** | `com.symbol.datawedge.api.ACTION` |
-| **Intent Delivery** | `Broadcast intent` |
-| **Extra Data** | `com.symbol.datawedge.data_string` (EPC) |
-
-### Vérification dans le code existant
-
-Le `BroadcastReceiver` existant dans `Platforms/Android/DataWedgeIntentReceiver.cs` utilise :
-- Action : `com.symbol.datawedge.api.ACTION`
-- Extra : `com.symbol.datawedge.data_string`
-
-Ces valeurs correspondent à ce qui est défini dans `Constants.cs` :
-
-```csharp
-public const string DataWedgeAction  = "com.symbol.datawedge.api.ACTION";
-public const string DataWedgeEpcData = "com.symbol.datawedge.data_string";
-```
-
-### ⚡ Point clé : DataWedge fonctionne SANS réseau
-
-```
-┌──────────────┐     Intent (local)     ┌─────────────────────┐
-│ Zebra MC3300x│ ───────────────────── → │ BroadcastReceiver   │
-│ RFID Reader  │  com.symbol.datawedge  │ (Android natif)     │
-│ + DataWedge  │  .data_string = EPC    │                     │
-└──────────────┘                        ├─────────────────────┤
-                                        │ RfidService         │
-                                        │ TagScanned event    │
-                                        ├─────────────────────┤
-                                        │ ScanViewModel       │
-                                        │ → SQLite INSERT     │
-                                        └─────────────────────┘
-```
-
-> **Aucune modification** nécessaire sur `RfidService.cs` ni `DataWedgeIntentReceiver.cs` — le scan matériel est 100% local.
-
----
-
-## Étape 6 — Workflow de Test Offline
-
-### 6.1 Login Offline (email + mot de passe)
-
-Le login offline utilise **les mêmes champs que le login Supabase** (email + password) mais vérifie directement dans SQLite :
-
-```csharp
-// Dans SqliteDataService — login offline avec email/password
-public async Task<(bool Success, string Message)> LoginOfflineAsync(string email, string password)
-{
-    await _sqliteDb.InitializeAsync();
-    var profiles = await _sqliteDb.GetAllProfilesAsync();
-    var match = profiles.FirstOrDefault(p =>
-        string.Equals(p.Email, email, StringComparison.OrdinalIgnoreCase));
-
-    if (match is null)
-        return (false, "Utilisateur non trouvé en mode offline.");
-
-    if (match.Password != password)
-        return (false, "Mot de passe incorrect.");
-
-    if (!match.IsActive)
-        return (false, "Compte désactivé.");
-
-    _currentProfile = match.ToModel();
-    return (true, $"Connecté en mode offline : {match.FullName}");
-}
-```
-
-### 6.2 Comptes de test disponibles
+Au premier lancement, SQLite crée automatiquement ces comptes via le **Seed** :
 
 | Email | Mot de passe | Rôle | Accès |
 |-------|-------------|------|-------|
@@ -639,90 +15,498 @@ public async Task<(bool Success, string Message)> LoginOfflineAsync(string email
 | `tech@leoni.com` | `Tech@1234` | Technician | Scan, dashboard, rapports |
 | `maint@leoni.com` | `Maint@1234` | Maintenance | Scan, maintenance, rapports |
 
-### 6.3 Scénario de test complet
+> **⚠️ Ces comptes sont créés automatiquement** par `SqliteDataService.SeedTestDataAsync()` au premier lancement. Pas besoin de script SQL.
+
+---
+
+## 🏗️ Architecture actuelle (100% Offline)
 
 ```
-1. Lancer l'app sur le Zebra MC3300x (SANS WiFi)
-2. Login → Admin@leoni.com / Admin@1234
-3. Aller sur la page Scan
-4. Appuyer sur le trigger RFID du Zebra
-5. DataWedge envoie le code EPC via Intent
-6. L'app cherche le tag dans SQLite (au lieu de Supabase)
-7. Si trouvé → affiche les détails de la machine
-8. Si non trouvé → propose de créer la machine (INSERT SQLite)
-9. Changer le statut → Active → Defect (UPDATE SQLite)
-10. Vérifier dans la page Dashboard → statistiques depuis SQLite
+┌─────────────────────────────────────────────────────────┐
+│                   .NET MAUI App                          │
+├──────────┬──────────────────────────────────────────────┤
+│  Views   │  ViewModels                                  │
+│  (XAML)  │  Utilisent IDataService + IRfidService       │
+├──────────┴──────────────────────────────────────────────┤
+│              IDataService (interface)                    │
+├─────────────────────────────────────────────────────────┤
+│  SqliteDataService (SEUL service de données)            │
+│  → Stocke tout dans LeoniRFID.db3 sur le Zebra          │
+├─────────────────────────────────────────────────────────┤
+│  Zebra MC3300R243465230219 (seul appareil autorisé)     │
+│  → DataWedge → BroadcastReceiver → RfidService          │
+│  → Vérifie AllowedScannerId avant d'accepter le scan    │
+└─────────────────────────────────────────────────────────┘
+```
+
+> 🎓 **Clé de l'architecture** : les ViewModels reçoivent `IDataService` par injection de dépendances. Ils ne savent pas si c'est SQLite ou Supabase derrière. C'est le principe **d'Inversion de Dépendances** (le "D" de SOLID).
+
+---
+
+## 📋 Ce qui a changé (par rapport à la version Supabase)
+
+| Avant (Supabase) | Après (SQLite 100%) |
+|-------------------|---------------------|
+| `MauiProgram.cs` : switch `if (UseOfflineMode)` | `MauiProgram.cs` : directement `AddSingleton<IDataService, SqliteDataService>()` |
+| `DataWedgeIntentReceiver` : accepte tous les scans | Vérifie `AllowedScannerId` avant d'accepter |
+| `TagReceived` : envoie juste le tag (string) | Envoie un tuple `(string Tag, string ScannerId)` |
+| `ScanEvent` : pas de champ ScannerId | Nouveau champ `ScannerId` pour traçabilité matérielle |
+| Données sur le réseau (Supabase Cloud/Local) | Données 100% locales dans `/data/data/.../LeoniRFID.db3` |
+
+---
+
+## Étape 1 — Packages NuGet
+
+Dans `LeoniRFID.csproj` :
+
+```xml
+<PackageReference Include="sqlite-net-pcl" Version="1.9.172" />
+<PackageReference Include="SQLitePCLRaw.bundle_green" Version="2.1.10" />
+```
+
+> **⚠️ Important pour Zebra** : Le projet a `<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>` — nécessaire pour que les binaires natifs SQLite soient inclus dans l'APK.
+
+---
+
+## Étape 2 — Constants.cs (Verrouillage matériel)
+
+```csharp
+namespace LeoniRFID.Helpers;
+
+public static class Constants
+{
+    // ── IDENTIFIANT MATÉRIEL DU LECTEUR ZEBRA ──
+    // Seul CE scanner spécifique peut utiliser l'application.
+    // Tout autre appareil verra ses scans ignorés silencieusement.
+    public const string AllowedScannerId = "MC3300R243465230219";
+
+    // (Supabase URLs conservés pour historique, NON UTILISÉS)
+    public const string SupabaseUrl = "http://192.168.1.122:8000";
+    public const string SupabaseAnonKey = "eyJ...";
+    public const string SupabaseServiceRoleKey = "eyJ...";
+
+    // ── Rôles, Statuts, Plants, DataWedge... (inchangés) ──
+    // ...
+
+    // ── Mode Offline (toujours true maintenant) ──
+    public const bool UseOfflineMode = true;
+}
+```
+
+### 🎓 D'où vient l'ID `MC3300R243465230219` ?
+
+C'est l'identifiant unique du terminal Zebra visible dans l'app **123RFID Mobile** (onglet Readers → Connected Readers). Chaque Zebra a un ID différent. On le récupère dans le code via :
+
+```csharp
+string currentScannerId = Microsoft.Maui.Devices.DeviceInfo.Current.Name;
+// Sur notre Zebra → retourne "MC3300R243465230219"
 ```
 
 ---
 
-## 📦 Résumé des fichiers à créer / modifier
+## Étape 3 — Modèles SQLite Locaux (`Models/Local/`)
 
-### Nouveaux fichiers (7)
+Chaque table Supabase a un équivalent local avec les attributs `sqlite-net-pcl` :
+
+### Différence entre les attributs Supabase et SQLite :
+
+```csharp
+// ── MODÈLE SUPABASE (Postgrest) ──
+[Table("machines")]               // ← attribut Postgrest.Attributes
+public class Machine : BaseModel  // ← hérite de BaseModel (Postgrest)
+{
+    [PrimaryKey("id", false)]     // ← PrimaryKey Postgrest (non auto-incrémenté côté client)
+    public int Id { get; set; }
+
+    [Column("tag_reference")]     // ← nom de la colonne PostgreSQL
+    public string TagReference { get; set; }
+}
+
+// ── MODÈLE SQLITE LOCAL ──
+[Table("machines")]               // ← attribut SQLite (même nom)
+public class LocalMachine         // ← PAS de BaseModel
+{
+    [PrimaryKey, AutoIncrement]   // ← PrimaryKey SQLite (auto-incrémenté localement)
+    public int Id { get; set; }
+
+    [Indexed]                     // ← Index SQLite pour accélérer les recherches
+    public string TagReference { get; set; }
+}
+```
+
+### Les 5 modèles locaux :
+
+| Modèle Local | Table SQLite | Champs clés |
+|-------------|-------------|-------------|
+| `LocalMachine` | `machines` | TagReference, StandardEquipmentName, Plant, Area, EquipmentStatus |
+| `LocalScanEvent` | `scan_events` | TagId, MachineId, UserId, EventType, **ScannerId** |
+| `LocalMaintenanceSession` | `maintenance_sessions` | MachineId, TechnicianId, StartedAt, EndedAt, DurationMinutes |
+| `LocalProfile` | `profiles` | Id, Email, **Password**, FullName, Role, IsActive |
+| `LocalDepartment` | `departments` | Code, Name, Description |
+
+> 🎓 **Notez le champ `ScannerId`** dans `LocalScanEvent` : il enregistre **quel scanner physique** a effectué le scan. C'est la traçabilité matérielle.
+
+### Méthodes de conversion `ToModel()` / `FromModel()` :
+
+Chaque modèle local possède deux méthodes pour convertir entre le modèle Supabase (utilisé par les ViewModels) et le modèle SQLite (utilisé par la DB locale) :
+
+```csharp
+// LocalScanEvent.cs
+public ScanEvent ToModel() => new()
+{
+    Id = Id, TagId = TagId, MachineId = MachineId,
+    UserId = UserId, EventType = EventType,
+    Timestamp = Timestamp, Notes = Notes,
+    ScannerId = ScannerId   // ← nouveau champ
+};
+
+public static LocalScanEvent FromModel(ScanEvent e) => new()
+{
+    Id = e.Id, TagId = e.TagId, MachineId = e.MachineId,
+    UserId = e.UserId, EventType = e.EventType,
+    Timestamp = e.Timestamp, Notes = e.Notes,
+    ScannerId = e.ScannerId   // ← nouveau champ
+};
+```
+
+---
+
+## Étape 4 — `IDataService` (Interface commune)
+
+L'interface qui abstrait l'accès aux données. Les ViewModels ne connaissent QUE cette interface :
+
+```csharp
+public interface IDataService
+{
+    // ── Auth / Session ──
+    Profile? CurrentProfile { get; }
+    bool IsAuthenticated { get; }
+    bool IsAdmin { get; }
+    bool IsMaintenance { get; }
+    bool IsTechnician { get; }
+
+    Task InitializeAsync();
+    Task<(bool Success, string Message)> LoginAsync(string email, string password);
+    Task LogoutAsync();
+
+    // ── Machines ──
+    Task<List<Machine>> GetAllMachinesAsync();
+    Task<Machine?> GetMachineByTagReferenceAsync(string tagRef);
+    Task SaveMachineAsync(Machine machine);
+    Task DeleteMachineAsync(Machine machine);
+
+    // ── Scan Events ──
+    Task SaveScanEventAsync(ScanEvent scanEvent);
+    Task<List<ScanEvent>> GetRecentEventsAsync(int count = 20);
+
+    // ── Departments, Users, Maintenance... ──
+    // (voir le fichier complet dans Services/IDataService.cs)
+}
+```
+
+---
+
+## Étape 5 — `SqliteDataService` (Implémentation)
+
+C'est le **cœur** de l'architecture offline. Il implémente `IDataService` avec SQLite :
+
+### Initialisation et Seed :
+
+```csharp
+public async Task InitializeAsync()
+{
+    if (_db is not null) return;    // Ne s'exécute qu'une seule fois
+
+    _db = new SQLiteAsyncConnection(DbPath, Flags);
+
+    // Créer les tables (si elles n'existent pas)
+    await _db.CreateTableAsync<LocalMachine>();
+    await _db.CreateTableAsync<LocalScanEvent>();
+    await _db.CreateTableAsync<LocalMaintenanceSession>();
+    await _db.CreateTableAsync<LocalProfile>();
+    await _db.CreateTableAsync<LocalDepartment>();
+
+    // Seed les données de test au PREMIER lancement
+    await SeedTestDataAsync();
+}
+```
+
+### Login offline (email + mot de passe) :
+
+```csharp
+public async Task<(bool Success, string Message)> LoginAsync(string email, string password)
+{
+    await InitializeAsync();
+    var profiles = await _db!.Table<LocalProfile>().ToListAsync();
+    var match = profiles.FirstOrDefault(p =>
+        string.Equals(p.Email, email, StringComparison.OrdinalIgnoreCase));
+
+    if (match is null)     return (false, "Utilisateur non trouvé.");
+    if (match.Password != password) return (false, "Mot de passe incorrect.");
+    if (!match.IsActive)   return (false, "Compte désactivé.");
+
+    _currentProfile = match.ToModel();
+    return (true, $"✅ Connecté (mode offline) : {match.FullName}");
+}
+```
+
+### CRUD Machines :
+
+```csharp
+public async Task<Machine?> GetMachineByTagReferenceAsync(string tagRef)
+{
+    await InitializeAsync();
+    var local = await _db!.Table<LocalMachine>()
+        .Where(m => m.TagReference == tagRef)
+        .FirstOrDefaultAsync();
+    return local?.ToModel();    // LocalMachine → Machine (modèle ViewModel)
+}
+
+public async Task SaveMachineAsync(Machine machine)
+{
+    await InitializeAsync();
+    machine.LastUpdated = DateTime.UtcNow;
+    var local = LocalMachine.FromModel(machine);  // Machine → LocalMachine (modèle SQLite)
+    if (local.Id == 0)
+    {
+        await _db!.InsertAsync(local);
+        machine.Id = local.Id;   // Récupérer l'ID auto-généré
+    }
+    else
+        await _db!.UpdateAsync(local);
+}
+```
+
+---
+
+## Étape 6 — `MauiProgram.cs` (Injection de Dépendances)
+
+```csharp
+// ── Services ──
+// 🎓 Base de Données Locale UNIQUE — pas de switch, pas de Supabase
+builder.Services.AddSingleton<IDataService, SqliteDataService>();
+
+// Le service RFID reste IDENTIQUE — DataWedge fonctionne sans réseau
+builder.Services.AddSingleton<IRfidService, RfidService>();
+builder.Services.AddSingleton<ExcelService>();
+```
+
+> 🎓 **Pourquoi `AddSingleton` ?** Parce que `SqliteDataService` ouvre UNE connexion à la base de données et la garde ouverte pendant toute la durée de vie de l'application. Si on utilisait `AddTransient`, chaque page créerait une nouvelle connexion → conflit.
+
+---
+
+## Étape 7 — Verrouillage Scanner (DataWedgeIntentReceiver)
+
+### Le code de verrouillage matériel :
+
+```csharp
+public override void OnReceive(Context? context, Intent? intent)
+{
+    if (intent?.Action != DATAWEDGE_ACTION) return;
+
+    // 🔒 BLOCAGE MATÉRIEL : récupérer l'ID de l'appareil
+    string currentScannerId = Microsoft.Maui.Devices.DeviceInfo.Current.Name;
+    
+    // Si ce n'est PAS le scanner autorisé → ignorer silencieusement
+    if (currentScannerId != LeoniRFID.Helpers.Constants.AllowedScannerId)
+    {
+        System.Diagnostics.Debug.WriteLine(
+            $"[SÉCURITÉ] Scan ignoré : l'appareil {currentScannerId} n'est pas autorisé.");
+        return;   // ← le scan ne déclenche RIEN
+    }
+
+    // Extraire le code EPC du tag RFID
+    string? data = intent.GetStringExtra(EXTRA_DATA_STRING);
+    // ... (fallback + nettoyage)
+
+    if (!string.IsNullOrEmpty(data))
+    {
+        data = data.Trim().Replace("\n", "").Replace("\r", "");
+        // Envoyer le tag ET l'ID du scanner (Tuple)
+        TagReceived?.Invoke(this, (data, currentScannerId));
+    }
+}
+```
+
+### Le flux complet du scan sécurisé :
+
+```
+Utilisateur appuie sur la gâchette du Zebra
+        │
+        ▼
+┌──────────────────────────┐
+│  DataWedge (Android)     │ → Lit le tag RFID UHF
+│  Envoie un Intent        │ → Action: "com.leoni.rfid.SCAN"
+└──────────┬───────────────┘
+           ▼
+┌──────────────────────────────────────────────────┐
+│  DataWedgeIntentReceiver.OnReceive()             │
+│                                                   │
+│  1. DeviceInfo.Current.Name → "MC3300R24346..."   │
+│  2. == AllowedScannerId ?                         │
+│     ├── ❌ Non → return (scan ignoré)             │
+│     └── ✅ Oui → continuer                       │
+│  3. Extraire le code EPC du tag                   │
+│  4. TagReceived?.Invoke((epc, scannerId))         │
+└──────────┬───────────────────────────────────────┘
+           ▼
+┌──────────────────────────────────────────────────┐
+│  RfidService.OnTagReceived()                     │
+│  → Propage le tag via TagScanned event           │
+└──────────┬───────────────────────────────────────┘
+           ▼
+┌──────────────────────────────────────────────────┐
+│  ScanViewModel.ProcessEpcAsync()                 │
+│                                                   │
+│  1. Chercher la machine dans SQLite              │
+│  2. Créer un ScanEvent avec ScannerId            │
+│  3. Afficher les détails de la machine           │
+│  4. Proposer les actions (maintenance, etc.)     │
+└──────────────────────────────────────────────────┘
+```
+
+---
+
+## Étape 8 — Traçabilité matérielle (ScannerId)
+
+Chaque `ScanEvent` enregistre maintenant **quel scanner physique** a fait le scan :
+
+```csharp
+// Dans ScanViewModel.ProcessEpcAsync()
+var scanEvent = new ScanEvent
+{
+    TagId = epc,
+    MachineId = FoundMachine.Id,
+    UserId = _supabase.CurrentProfile?.Id,
+    EventType = "Scan",
+    Timestamp = DateTime.UtcNow,
+    ScannerId = Constants.AllowedScannerId   // ← "MC3300R243465230219"
+};
+await _supabase.SaveScanEventAsync(scanEvent);
+```
+
+> 🎓 **Pourquoi c'est important ?** En usine, si plusieurs terminaux Zebra existent, on peut savoir **exactement lequel** a été utilisé pour chaque action. C'est un critère de traçabilité industrielle.
+
+---
+
+## Étape 9 — Configuration DataWedge (sur le Zebra)
+
+> **⚠️ Configuration critique.** Sans ça, le scan RFID ne fonctionne pas.
+
+| Paramètre | Valeur |
+|-----------|--------|
+| **Profil** | Créer `LeoniRFID_Profile` |
+| **Associated App** | `com.leoni.rfid.production` / `*` |
+| **RFID Input** | ✅ Enabled |
+| **RFID Hardware Key** | `Gun trigger` |
+| **Barcode Input** | ❌ Disabled |
+| **Keystroke Output** | ❌ Disabled |
+| **Intent Output** | ✅ Enabled |
+| **Intent Action** | `com.leoni.rfid.SCAN` |
+| **Intent Delivery** | `Broadcast intent` |
+
+### ⚡ DataWedge fonctionne SANS réseau
+
+```
+┌──────────────┐     Intent (local)     ┌─────────────────────┐
+│ Zebra MC3300x│ ────────────────────→  │ BroadcastReceiver   │
+│ RFID Reader  │  com.leoni.rfid.SCAN   │ Vérifie ScannerId   │
+│ + DataWedge  │  data_string = EPC     │ → RfidService       │
+└──────────────┘                        │ → ScanViewModel     │
+                                        │ → SQLite INSERT     │
+                                        └─────────────────────┘
+```
+
+---
+
+## Étape 10 — Workflow de test complet
+
+```
+1.  Installer l'APK sur le Zebra MC3300R243465230219
+2.  Configurer DataWedge (voir Étape 9)
+3.  Couper le WiFi du Zebra
+4.  Lancer l'app → Login : Admin@leoni.com / Admin@1234
+5.  Aller sur la page Scan
+6.  Appuyer sur la gâchette RFID
+7.  DataWedge envoie le code EPC
+8.  L'app vérifie l'ID du scanner (MC3300R243465230219 ✅)
+9.  L'app cherche le tag dans SQLite local
+10. Si trouvé → affiche les détails + boutons d'action
+11. Si non trouvé → formulaire pour créer la machine
+12. Vérifier la page Dashboard → statistiques depuis SQLite
+13. Vérifier la traçabilité → chaque ScanEvent contient le ScannerId
+```
+
+---
+
+## 📦 Résumé des fichiers (état actuel)
+
+### Fichiers créés pour le mode offline (8)
 
 | Fichier | Description |
 |---------|-------------|
 | `Models/Local/LocalMachine.cs` | Modèle SQLite pour machines |
-| `Models/Local/LocalScanEvent.cs` | Modèle SQLite pour événements scan |
+| `Models/Local/LocalScanEvent.cs` | Modèle SQLite pour événements scan (**+ ScannerId**) |
 | `Models/Local/LocalMaintenanceSession.cs` | Modèle SQLite pour sessions maintenance |
-| `Models/Local/LocalProfile.cs` | Modèle SQLite pour profils utilisateurs |
+| `Models/Local/LocalProfile.cs` | Modèle SQLite pour profils (avec Password en clair) |
 | `Models/Local/LocalDepartment.cs` | Modèle SQLite pour départements |
-| `Services/SqliteDatabaseService.cs` | Accès SQLite (CRUD complet) |
+| `Services/IDataService.cs` | Interface commune (abstraction) |
+| `Services/SqliteDataService.cs` | Implémentation SQLite complète (CRUD + Auth + Seed) |
 | `Revision-PFE/Sqlite.md` | Ce document |
 
-### Fichiers à modifier (2)
+### Fichiers modifiés (5)
 
 | Fichier | Modification |
 |---------|-------------|
-| `LeoniRFID.csproj` | Ajouter `sqlite-net-pcl` + `SQLitePCLRaw.bundle_green` |
-| `Helpers/Constants.cs` | Ajouter `UseOfflineMode = true` |
+| `LeoniRFID.csproj` | Ajout `sqlite-net-pcl` + `SQLitePCLRaw.bundle_green` |
+| `Helpers/Constants.cs` | Ajout `AllowedScannerId`, Supabase marqué comme historique |
+| `MauiProgram.cs` | Suppression du switch → directement `SqliteDataService` |
+| `Platforms/Android/DataWedgeIntentReceiver.cs` | Vérification `AllowedScannerId` + Tuple `(Tag, ScannerId)` |
+| `Services/RfidService.cs` | Handler mis à jour pour le Tuple |
+| `Models/ScanEvent.cs` | Ajout du champ `ScannerId` |
+| `ViewModels/ScanViewModel.cs` | Ajout `ScannerId = Constants.AllowedScannerId` à chaque ScanEvent |
 
-### Fichiers INCHANGÉS (critiques)
+### Fichiers INCHANGÉS
 
 | Fichier | Pourquoi |
 |---------|----------|
-| `Services/RfidService.cs` | DataWedge fonctionne en local — aucun réseau nécessaire |
-| `Services/IRfidService.cs` | Interface inchangée |
-| `Platforms/Android/DataWedgeIntentReceiver.cs` | BroadcastReceiver inchangé |
-| Tous les fichiers `Views/*.xaml` | Les vues restent identiques |
+| `Services/IRfidService.cs` | L'interface RFID propage juste le tag (string) |
+| Tous les `Views/*.xaml` | Les vues ne changent pas (MVVM) |
+| `Services/ExcelService.cs` | L'export Excel fonctionne pareil |
 
 ---
 
-## ⚠️ Notes Importantes — Zebra MC3300x
+## ⚠️ Notes importantes — Zebra MC3300x
 
-### 1. DataWedge vs SDK RFID Zebra
+### 1. Conflit d'applications
+Si `123RFID Mobile` ou `RFDemo` tourne en background, ils peuvent **bloquer le lecteur RFID**. Fermer ces apps avant de tester LeoniRFID.
 
-| Approche | Avantages | Inconvénients |
-|----------|-----------|---------------|
-| **DataWedge** (notre choix) | Simple, pas de SDK lourd, fonctionne via Intents | Pas de contrôle avancé (puissance, filtres) |
-| **SDK RFID Zebra (API3)** | Contrôle total, inventaire multi-tags | SDK natif Java/Kotlin, binding complexe |
-
-Notre app utilise **DataWedge** — c'est le bon choix pour le mode offline car :
-- Pas de dépendance réseau
-- Configuration sur l'appareil uniquement
-- Le `BroadcastReceiver` existant fonctionne tel quel
-
-### 2. Problèmes connus sur MC3300x
-
-- **Conflit d'apps** : Si `123RFID Mobile` ou `RFDemo` tourne en background, ils peuvent bloquer le lecteur RFID. Fermer ces apps avant de tester.
-- **Trigger RFID** : Le hardware key doit être configuré en `Gun trigger` dans DataWedge pour que le bouton physique déclenche le scan RFID.
-- **Mémoire** : SQLite sur `FileSystem.AppDataDirectory` est dans le stockage interne de l'app — pas besoin de permissions spéciales.
-
-### 3. Chemin de la base SQLite sur le Zebra
+### 2. Chemin de la base SQLite
 
 ```
 /data/data/com.leoni.rfid.production/files/leoni_rfid_offline.db3
 ```
 
-Ce chemin est automatiquement géré par `FileSystem.AppDataDirectory` de .NET MAUI.
+Ce chemin est géré automatiquement par `FileSystem.AppDataDirectory` de .NET MAUI. Pas besoin de permissions spéciales.
+
+### 3. Sécurité du mot de passe
+En mode offline, les mots de passe sont stockés **en clair** dans SQLite (pas de bcrypt). C'est acceptable pour un PFE/prototype. En production réelle, il faudrait utiliser `SQLCipher` pour chiffrer la base entière.
 
 ---
 
-## 🔜 Prochaines étapes (hors scope actuel)
+## 🎓 Questions de soutenance sur le mode offline
 
-| Étape | Description | Priorité |
-|-------|-------------|----------|
-| Sync bidirectionnelle | SQLite ↔ Supabase quand le WiFi revient | Haute |
-| Table `pending_changes` | Outbox pattern pour les modifications offline | Haute |
-| Détection réseau | `Connectivity.Current.NetworkAccess` pour switch auto | Moyenne |
-| Chiffrement SQLite | `SQLCipher` pour protéger les données locales | Basse |
+### Q1 : "Pourquoi SQLite au lieu de Supabase ?"
+> En usine, le WiFi peut être instable voire absent dans certaines zones. SQLite permet au Zebra de fonctionner de manière autonome sans aucune dépendance réseau. Les données sont stockées localement sur l'appareil.
+
+### Q2 : "Comment vous avez basculé de Supabase à SQLite sans réécrire les ViewModels ?"
+> Grâce à l'interface `IDataService`. Les ViewModels ne connaissent que cette interface. On a simplement changé l'implémentation injectée dans `MauiProgram.cs` : au lieu de `SupabaseService`, on injecte `SqliteDataService`. C'est le principe d'**Inversion de Dépendances** (SOLID).
+
+### Q3 : "Pourquoi verrouiller sur un seul scanner ?"
+> Pour la **sécurité industrielle** : seul le terminal autorisé peut interagir avec les données de traçabilité. Si quelqu'un installe l'APK sur un autre appareil Android, les scans seront ignorés silencieusement.
+
+### Q4 : "Comment le scanner est identifié ?"
+> Via `Microsoft.Maui.Devices.DeviceInfo.Current.Name`, qui retourne l'identifiant unique du terminal Zebra (ex: `MC3300R243465230219`). Cet ID est comparé à `Constants.AllowedScannerId` dans le `BroadcastReceiver`.
+
+### Q5 : "Les mots de passe sont en clair, c'est pas un problème ?"
+> Pour le prototype/PFE, c'est acceptable car la base SQLite est dans le stockage interne de l'app (inaccessible sans root). En production, on utiliserait `SQLCipher` pour chiffrer toute la base de données.
