@@ -6,17 +6,17 @@ public static class Constants
     // Au lieu d'avoir l'URL et les clés de la base de données dispersées dans 10 fichiers différents,
     // on centralise tout ici. C'est l'essence même du développement propre (DRY : Don't Repeat Yourself).
 
-    // ── Supabase LOCAL (Docker sur PC — IP LAN 192.168.1.122)
-    // 🎓 Pédagogie PFE : Pour la validation avec le Zebra MC3300x sur le réseau local de LEONI.
-    // Le Zebra doit être connecté au même réseau WiFi que ce PC.
-    // Pour repasser en Cloud : remplacer l'URL et les clés par celles de slxcwjgargafbvnitact.supabase.co
     // ── IDENTIFIANT MATÉRIEL DU LECTEUR ZEBRA (Pour le blocage spécifique)
     public const string AllowedScannerId = "MC3300R243465230219";
 
-    // (Supabase URLs conservés uniquement pour historique, non utilisés en 100% SQLite)
-    public const string SupabaseUrl = "http://192.168.1.122:8000";
-    public const string SupabaseAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3NzY3MDY3MjUsImlzcyI6InN1cGFiYXNlIiwiZXhwIjoyMDkyMDY2NzI1LCJyb2xlIjoiYW5vbiJ9.9Ih9WSOMJxCeTSzYUmOTNYPcsm82suLqON5DeO0qgaI";
-    public const string SupabaseServiceRoleKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3NzY3MDY3MjUsImlzcyI6InN1cGFiYXNlIiwiZXhwIjoyMDkyMDY2NzI1LCJyb2xlIjoic2VydmljZV9yb2xlIn0.IPwblUTo1d53u6Zo48EaOgGqlfxb6xHwyDunhMYVo5E";
+    // ── Supabase Configuration (loaded from environment / Preferences at runtime)
+    // These must be set via environment variables or app configuration — never hardcoded.
+    public static string SupabaseUrl =>
+        Preferences.Get("SUPABASE_URL", "http://localhost:8000");
+    public static string SupabaseAnonKey =>
+        Preferences.Get("SUPABASE_ANON_KEY", string.Empty);
+    public static string SupabaseServiceRoleKey =>
+        Preferences.Get("SUPABASE_SERVICE_ROLE_KEY", string.Empty);
 
     // ── Rôles utilisateurs
     public const string RoleAdmin       = "Admin";

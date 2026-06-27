@@ -110,9 +110,8 @@ public partial class LoginViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            // Log and show a friendly error instead of crashing the app
             System.Diagnostics.Debug.WriteLine($"[CRASH] LoginAsync: {ex}");
-            SetError($"An error occurred during login: {ex.Message}");
+            SetError("An error occurred during login. Please try again.");
         }
         finally
         {
@@ -135,8 +134,11 @@ public partial class LoginViewModel : BaseViewModel
         if (string.IsNullOrWhiteSpace(Email))
         { SetError("Please enter your email."); return; }
 
-        if (string.IsNullOrWhiteSpace(NewPassword) || NewPassword.Length < 6)
-        { SetError("Password must be at least 6 characters."); return; }
+        if (string.IsNullOrWhiteSpace(NewPassword) || NewPassword.Length < 8)
+        { SetError("Password must be at least 8 characters."); return; }
+
+        if (!NewPassword.Any(char.IsUpper) || !NewPassword.Any(char.IsDigit) || !NewPassword.Any(c => !char.IsLetterOrDigit(c)))
+        { SetError("Password must contain uppercase, digit, and special character."); return; }
 
         if (NewPassword != ConfirmPassword)
         { SetError("Passwords do not match."); return; }

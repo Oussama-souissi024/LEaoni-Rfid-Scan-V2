@@ -190,7 +190,8 @@ if ([string]::IsNullOrWhiteSpace($anonKey)) {
     Write-Host "   ⚠️  ANON_KEY non trouvé dans .env, test ignoré." -ForegroundColor DarkYellow
 } else {
     try {
-        $body = '{"email":"admin@leoni.com","password":"Admin@1234"}'
+        $testPassword = $env:LEONI_TEST_ADMIN_PASSWORD; if ([string]::IsNullOrWhiteSpace($testPassword)) { $testPassword = "Admin@1234" }
+        $body = "{`"email`":`"admin@leoni.com`",`"password`":`"$testPassword`"}"
         $headers = @{"apikey"=$anonKey}
         $resp = Invoke-RestMethod -Uri "http://localhost:8000/auth/v1/token?grant_type=password" -Method Post -ContentType "application/json" -Headers $headers -Body $body -ErrorAction Stop
         Write-Host "   ✅ AUTHENTIFICATION RÉUSSIE !" -ForegroundColor Green
