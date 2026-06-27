@@ -92,9 +92,17 @@ public partial class ScanViewModel : BaseViewModel
 
     private async void OnTagScanned(object? sender, string epc)
     {
-        _rfid.StopListening();
-        IsScanning = false;
-        await ProcessEpcAsync(epc);
+        try
+        {
+            _rfid.StopListening();
+            IsScanning = false;
+            await ProcessEpcAsync(epc);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[ScanViewModel] OnTagScanned failed: {ex}");
+            ErrorMessage = $"Scan processing error: {ex.Message}";
+        }
     }
 
     // ── Logique Métier : traitement de l'EPC scanné ─────────────────────
@@ -274,6 +282,10 @@ public partial class ScanViewModel : BaseViewModel
             OnPropertyChanged(nameof(FoundMachine));
             UpdateButtonVisibility();
         }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Failed to report defect: {ex.Message}", "OK");
+        }
         finally { IsBusy = false; }
     }
 
@@ -318,6 +330,10 @@ public partial class ScanViewModel : BaseViewModel
             SetSuccess("🔧 Maintenance in progress — Timer started");
             OnPropertyChanged(nameof(FoundMachine));
             UpdateButtonVisibility();
+        }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Failed to start maintenance: {ex.Message}", "OK");
         }
         finally { IsBusy = false; }
     }
@@ -364,6 +380,10 @@ public partial class ScanViewModel : BaseViewModel
             OnPropertyChanged(nameof(FoundMachine));
             UpdateButtonVisibility();
         }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Failed to end maintenance: {ex.Message}", "OK");
+        }
         finally { IsBusy = false; }
     }
 
@@ -407,6 +427,10 @@ public partial class ScanViewModel : BaseViewModel
             SetSuccess($"Status updated: {status}");
             OnPropertyChanged(nameof(FoundMachine));
             UpdateButtonVisibility();
+        }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Failed to update status: {ex.Message}", "OK");
         }
         finally { IsBusy = false; }
     }

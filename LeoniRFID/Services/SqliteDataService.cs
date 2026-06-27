@@ -385,7 +385,8 @@ public class SqliteDataService : IDataService
     {
         await InitializeAsync();
         var local = await _db!.FindAsync<LocalMaintenanceSession>(session.Id);
-        if (local is null) return;
+        if (local is null)
+            throw new InvalidOperationException($"Maintenance session {session.Id} not found.");
         local.EndedAt = DateTime.UtcNow;
         var startUtc = local.StartedAt.ToUniversalTime();
         local.DurationMinutes = (local.EndedAt.Value - startUtc).TotalMinutes;
@@ -406,7 +407,11 @@ public class SqliteDataService : IDataService
                 .FirstOrDefaultAsync();
             return local?.ToModel();
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[SqliteDataService] GetActiveMaintenanceAsync failed for machineId={machineId}: {ex}");
+            return null;
+        }
     }
 
     public async Task<List<MaintenanceSession>> GetMaintenanceHistoryAsync(int? machineId = null)

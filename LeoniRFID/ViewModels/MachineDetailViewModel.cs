@@ -69,6 +69,10 @@ public partial class MachineDetailViewModel : BaseViewModel
             Events.Clear();
             foreach (var e in events) Events.Add(e);
         }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Failed to load machine details: {ex.Message}", "OK");
+        }
         finally { IsBusy = false; }
     }
 
@@ -142,6 +146,10 @@ public partial class MachineDetailViewModel : BaseViewModel
             IsEditing = false;
             SetSuccess("Machine updated.");
             await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Failed to save changes: {ex.Message}", "OK");
         }
         finally { IsBusy = false; }
     }

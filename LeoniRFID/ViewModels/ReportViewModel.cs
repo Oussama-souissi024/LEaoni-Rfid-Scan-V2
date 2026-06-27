@@ -73,6 +73,10 @@ public partial class ReportViewModel : BaseViewModel
             else
                 ClearMessages();
         }
+        catch (Exception ex)
+        {
+            SetError($"Failed to run report: {ex.Message}");
+        }
         finally { IsBusy = false; }
     }
 
@@ -128,6 +132,10 @@ public partial class ReportViewModel : BaseViewModel
                 SetError("No maintenance interventions for this period.");
             else
                 ClearMessages();
+        }
+        catch (Exception ex)
+        {
+            SetError($"Failed to run maintenance report: {ex.Message}");
         }
         finally { IsBusy = false; }
     }

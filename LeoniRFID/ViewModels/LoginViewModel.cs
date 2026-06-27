@@ -47,28 +47,34 @@ public partial class LoginViewModel : BaseViewModel
 
     private async Task CheckFirstLoginAsync(string email)
     {
-        await _supabase.InitializeAsync();
-        var status = await _supabase.CheckFirstLoginStatusAsync(email);
+        try
+        {
+            await _supabase.InitializeAsync();
+            var status = await _supabase.CheckFirstLoginStatusAsync(email);
 
-        if (status == true)
-        {
-            CanUseFirstLogin = true;
-            FirstLoginTextColor = Colors.White;
-            FirstLoginHint = string.Empty;
+            if (status == true)
+            {
+                CanUseFirstLogin = true;
+                FirstLoginTextColor = Colors.White;
+                FirstLoginHint = string.Empty;
+            }
+            else if (status == false)
+            {
+                CanUseFirstLogin = false;
+                IsFirstLogin = false;
+                FirstLoginTextColor = Color.FromArgb("#666666");
+                FirstLoginHint = "🔒 Password already set.";
+            }
+            else
+            {
+                CanUseFirstLogin = true;
+                FirstLoginTextColor = Colors.White;
+                FirstLoginHint = string.Empty;
+            }
         }
-        else if (status == false)
+        catch (Exception ex)
         {
-            CanUseFirstLogin = false;
-            IsFirstLogin = false;
-            FirstLoginTextColor = Color.FromArgb("#666666");
-            FirstLoginHint = "🔒 Password already set.";
-        }
-        else
-        {
-            // Email pas encore trouvé ou erreur réseau → garder la case activée
-            CanUseFirstLogin = true;
-            FirstLoginTextColor = Colors.White;
-            FirstLoginHint = string.Empty;
+            System.Diagnostics.Debug.WriteLine($"[LoginViewModel] CheckFirstLoginAsync failed: {ex}");
         }
     }
 

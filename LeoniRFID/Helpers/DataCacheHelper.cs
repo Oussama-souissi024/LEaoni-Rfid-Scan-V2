@@ -90,7 +90,10 @@ internal static class DataCacheHelper
                         new StringContent(j, Encoding.UTF8, "application/json"));
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[DataCacheHelper] RefreshAsync failed: {ex}");
+            }
         });
     }
 }

@@ -131,16 +131,26 @@ public partial class UserManagementViewModel : BaseViewModel
         if (!confirm) return;
 
         IsBusy = true;
-        var (success, message) = await _supabase.ToggleUserActiveAsync(
-            user.Id, !user.IsActive);
+        try
+        {
+            var (success, message) = await _supabase.ToggleUserActiveAsync(
+                user.Id, !user.IsActive);
 
-        if (success)
-            SetSuccess(message);
-        else
-            SetError(message);
+            if (success)
+                SetSuccess(message);
+            else
+                SetError(message);
 
-        await LoadUsersAsync();
-        IsBusy = false;
+            await LoadUsersAsync();
+        }
+        catch (Exception ex)
+        {
+            SetError($"Error: {ex.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
@@ -163,15 +173,25 @@ public partial class UserManagementViewModel : BaseViewModel
         if (newRole is null || newRole == user.Role) return;
 
         IsBusy = true;
-        var (success, message) = await _supabase.UpdateUserRoleAsync(user.Id, newRole);
+        try
+        {
+            var (success, message) = await _supabase.UpdateUserRoleAsync(user.Id, newRole);
 
-        if (success)
-            SetSuccess(message);
-        else
-            SetError(message);
+            if (success)
+                SetSuccess(message);
+            else
+                SetError(message);
 
-        await LoadUsersAsync();
-        IsBusy = false;
+            await LoadUsersAsync();
+        }
+        catch (Exception ex)
+        {
+            SetError($"Error: {ex.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
