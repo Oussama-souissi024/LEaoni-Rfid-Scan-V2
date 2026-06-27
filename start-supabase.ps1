@@ -107,7 +107,7 @@ if ($failed.Count -gt 0) {
     Write-Host ""
     Write-Host "   Studio  : http://localhost:8000" -ForegroundColor White
     Write-Host "   Login    : supabase" -ForegroundColor White
-    Write-Host "   Password : LeoniAdmin2024" -ForegroundColor White
+    Write-Host "   Password : (see DASHBOARD_PASSWORD in your .env)" -ForegroundColor White
     Write-Host ""
     Write-Host "   Pour l'application LeoniRFID, vérifie que Constants.cs" -ForegroundColor DarkGray
     Write-Host "   pointe vers l'IP locale du PC (ipconfig)." -ForegroundColor DarkGray

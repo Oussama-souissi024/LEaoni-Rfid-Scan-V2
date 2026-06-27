@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using LeoniRFID.Models;
 using LeoniRFID.Models.Local;
 using SQLite;
@@ -49,6 +51,31 @@ public class SqliteDataService : IDataService
         await SeedTestDataAsync();
     }
 
+    private static string HashPassword(string password)
+    {
+        var salt = new byte[16];
+        using var rng = RandomNumberGenerator.Create();
+        rng.GetBytes(salt);
+        using var pbkdf2 = new Rfc2898DeriveBytes(password, salt, 100_000, HashAlgorithmName.SHA256);
+        var hash = pbkdf2.GetBytes(32);
+        var combined = new byte[16 + 32];
+        Buffer.BlockCopy(salt, 0, combined, 0, 16);
+        Buffer.BlockCopy(hash, 0, combined, 16, 32);
+        return Convert.ToBase64String(combined);
+    }
+
+    private static bool VerifyPassword(string password, string storedHash)
+    {
+        var combined = Convert.FromBase64String(storedHash);
+        if (combined.Length != 48) return false;
+        var salt = new byte[16];
+        Buffer.BlockCopy(combined, 0, salt, 0, 16);
+        using var pbkdf2 = new Rfc2898DeriveBytes(password, salt, 100_000, HashAlgorithmName.SHA256);
+        var hash = pbkdf2.GetBytes(32);
+        return CryptographicOperations.FixedTimeEquals(
+            hash, combined.AsSpan(16, 32));
+    }
+
     public async Task<(bool Success, string Message)> LoginAsync(string email, string password)
     {
         try
@@ -59,10 +86,10 @@ public class SqliteDataService : IDataService
                 string.Equals(p.Email, email, StringComparison.OrdinalIgnoreCase));
 
             if (match is null)
-                return (false, "Utilisateur non trouvé.");
+                return (false, "Identifiants incorrects.");
 
-            if (match.Password != password)
-                return (false, "Mot de passe incorrect.");
+            if (!VerifyPassword(password, match.Password))
+                return (false, "Identifiants incorrects.");
 
             if (!match.IsActive)
                 return (false, "Compte désactivé. Contactez l'administrateur.");
@@ -72,7 +99,7 @@ public class SqliteDataService : IDataService
         }
         catch (Exception ex)
         {
-            return (false, $"Erreur : {ex.Message}");
+            return (false, "Erreur d'authentification.");
         }
     }
 
@@ -238,21 +265,22 @@ public class SqliteDataService : IDataService
         {
             await InitializeAsync();
             var id = $"offline-{Guid.NewGuid():N}";
+            var tempPassword = Guid.NewGuid().ToString("N")[..12] + "A1!";
             await _db!.InsertAsync(new LocalProfile
             {
                 Id = id,
                 Email = email,
-                Password = "Temp@1234",
+                Password = HashPassword(tempPassword),
                 FullName = fullName,
                 Role = role,
                 IsActive = true,
                 MustChangePassword = true
             });
-            return (true, $"✅ Compte créé pour {email} (mot de passe: Temp@1234)");
+            return (true, $"✅ Compte créé pour {email} — le mot de passe temporaire doit être communiqué à l'utilisateur.");
         }
         catch (Exception ex)
         {
-            return (false, $"Erreur : {ex.Message}");
+            return (false, "Erreur lors de la création du compte.");
         }
     }
 
@@ -333,14 +361,14 @@ public class SqliteDataService : IDataService
             if (!match.MustChangePassword)
                 return (false, "⚠️ Vous avez déjà défini votre mot de passe.");
 
-            match.Password = newPassword;
+            match.Password = HashPassword(newPassword);
             match.MustChangePassword = false;
             await _db!.UpdateAsync(match);
             return (true, "✅ Mot de passe défini avec succès !");
         }
         catch (Exception ex)
         {
-            return (false, $"Erreur : {ex.Message}");
+            return (false, "Erreur lors de la mise à jour du mot de passe.");
         }
     }
 
@@ -352,7 +380,7 @@ public class SqliteDataService : IDataService
             await InitializeAsync();
             var local = await _db!.FindAsync<LocalProfile>(_currentProfile.Id);
             if (local is null) return (false, "Profil non trouvé.");
-            local.Password = newPassword;
+            local.Password = HashPassword(newPassword);
             local.MustChangePassword = false;
             await _db!.UpdateAsync(local);
             _currentProfile.MustChangePassword = false;
@@ -360,7 +388,7 @@ public class SqliteDataService : IDataService
         }
         catch (Exception ex)
         {
-            return (false, $"Erreur : {ex.Message}");
+            return (false, "Erreur lors de la mise à jour du mot de passe.");
         }
     }
 
@@ -434,38 +462,38 @@ public class SqliteDataService : IDataService
         var count = await _db!.Table<LocalProfile>().CountAsync();
         if (count > 0) return;
 
-        // ── Profil Admin par défaut (miroir du compte Supabase) ──
+        // Default seed accounts — passwords are hashed and users must change on first login
         await _db!.InsertAsync(new LocalProfile
         {
             Id = "offline-admin-001",
             Email = "Admin@leoni.com",
-            Password = "Admin@1234",
+            Password = HashPassword("ChangeMe!Admin1"),
             FullName = "Administrateur LEONI",
             Role = "Admin",
             IsActive = true,
-            MustChangePassword = false
+            MustChangePassword = true
         });
 
         await _db!.InsertAsync(new LocalProfile
         {
             Id = "offline-tech-001",
             Email = "tech@leoni.com",
-            Password = "Tech@1234",
+            Password = HashPassword("ChangeMe!Tech1"),
             FullName = "Technicien Test",
             Role = "Technician",
             IsActive = true,
-            MustChangePassword = false
+            MustChangePassword = true
         });
 
         await _db!.InsertAsync(new LocalProfile
         {
             Id = "offline-maint-001",
             Email = "maint@leoni.com",
-            Password = "Maint@1234",
+            Password = HashPassword("ChangeMe!Maint1"),
             FullName = "Agent Maintenance Test",
             Role = "Maintenance",
             IsActive = true,
-            MustChangePassword = false
+            MustChangePassword = true
         });
 
         // ── Départements ──

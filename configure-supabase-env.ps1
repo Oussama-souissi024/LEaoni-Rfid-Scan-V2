@@ -1,11 +1,18 @@
 # Script de configuration du .env Supabase Local
 # A exécuter après le git clone, depuis C:\Users\oussa\supabase-local\docker\
 
-$JWT_SECRET       = "IiNFs2gjFHvG7I4FPBqBGqSgXAlVmq8zTQlZWMRta4U3fSf7axln98KMU6sfgbpr"
-$ANON_KEY         = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3NzY3MDY3MjUsImlzcyI6InN1cGFiYXNlIiwiZXhwIjoyMDkyMDY2NzI1LCJyb2xlIjoiYW5vbiJ9.9Ih9WSOMJxCeTSzYUmOTNYPcsm82suLqON5DeO0qgaI"
-$SERVICE_ROLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3NzY3MDY3MjUsImlzcyI6InN1cGFiYXNlIiwiZXhwIjoyMDkyMDY2NzI1LCJyb2xlIjoic2VydmljZV9yb2xlIn0.IPwblUTo1d53u6Zo48EaOgGqlfxb6xHwyDunhMYVo5E"
-$POSTGRES_PASS    = "LeoniRFID2024Prod"
-$LOCAL_IP         = "192.168.1.122"
+# IMPORTANT: Generate fresh secrets before running this script.
+# Use generate-jwt-keys.ps1 to create JWT_SECRET, ANON_KEY, and SERVICE_ROLE_KEY.
+$JWT_SECRET       = $env:SUPABASE_JWT_SECRET
+$ANON_KEY         = $env:SUPABASE_ANON_KEY
+$SERVICE_ROLE_KEY = $env:SUPABASE_SERVICE_ROLE_KEY
+$POSTGRES_PASS    = $env:SUPABASE_POSTGRES_PASSWORD
+$LOCAL_IP         = $env:SUPABASE_LOCAL_IP
+
+if ([string]::IsNullOrWhiteSpace($JWT_SECRET) -or [string]::IsNullOrWhiteSpace($POSTGRES_PASS)) {
+    Write-Error "Required environment variables not set. Export SUPABASE_JWT_SECRET, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_POSTGRES_PASSWORD, and SUPABASE_LOCAL_IP before running."
+    exit 1
+}
 
 $envPath = "C:\Users\oussa\supabase-local\docker\.env"
 
@@ -27,12 +34,14 @@ $content = $content -replace 'SERVICE_ROLE_KEY=.*',          "SERVICE_ROLE_KEY=$
 $content = $content -replace 'SITE_URL=.*',                  "SITE_URL=http://${LOCAL_IP}:8000"
 $content = $content -replace 'API_EXTERNAL_URL=.*',          "API_EXTERNAL_URL=http://${LOCAL_IP}:8000"
 $content = $content -replace 'SUPABASE_PUBLIC_URL=.*',       "SUPABASE_PUBLIC_URL=http://${LOCAL_IP}:8000"
-$content = $content -replace 'DASHBOARD_PASSWORD=.*',        "DASHBOARD_PASSWORD=LeoniAdmin2024"
+$DASHBOARD_PASS = $env:SUPABASE_DASHBOARD_PASSWORD
+if ([string]::IsNullOrWhiteSpace($DASHBOARD_PASS)) { $DASHBOARD_PASS = [System.Guid]::NewGuid().ToString('N').Substring(0,16) + 'A1!' }
+$content = $content -replace 'DASHBOARD_PASSWORD=.*',        "DASHBOARD_PASSWORD=$DASHBOARD_PASS"
 
 $content | Set-Content $envPath -Encoding UTF8 -NoNewline
 
 Write-Host "✅ .env configuré avec succès !"
-Write-Host "   - POSTGRES_PASSWORD: $POSTGRES_PASS"
-Write-Host "   - JWT_SECRET: $($JWT_SECRET.Substring(0,20))..."
+Write-Host "   - POSTGRES_PASSWORD: [REDACTED]"
+Write-Host "   - JWT_SECRET: $($JWT_SECRET.Substring(0,8))..."
 Write-Host "   - SITE_URL: http://${LOCAL_IP}:8000"
-Write-Host "   - DASHBOARD_PASSWORD: LeoniAdmin2024"
+Write-Host "   - DASHBOARD_PASSWORD: [REDACTED]"
