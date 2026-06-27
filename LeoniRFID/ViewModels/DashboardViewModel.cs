@@ -121,7 +121,14 @@ public partial class DashboardViewModel : BaseViewModel
         bool confirm = await Shell.Current.DisplayAlert(
             "Logout", "Do you want to logout?", "Yes", "No");
         if (!confirm) return;
-        await _supabase.LogoutAsync();
-        await Shell.Current.GoToAsync("//login");
+        try
+        {
+            await _supabase.LogoutAsync();
+            await Shell.Current.GoToAsync("//login");
+        }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Logout failed: {ex.Message}", "OK");
+        }
     }
 }

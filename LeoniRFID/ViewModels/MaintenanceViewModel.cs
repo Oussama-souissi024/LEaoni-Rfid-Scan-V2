@@ -67,6 +67,10 @@ public partial class MaintenanceViewModel : BaseViewModel
             foreach (var s in history.Where(s => !s.IsActive).Take(15))
                 RecentSessions.Add(s);
         }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Failed to load maintenance data: {ex.Message}", "OK");
+        }
         finally { IsBusy = false; }
     }
 

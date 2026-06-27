@@ -65,6 +65,10 @@ public partial class MachineListViewModel : BaseViewModel
 
             ApplyFilters();
         }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Failed to load machines: {ex.Message}", "OK");
+        }
         finally { IsBusy = false; }
     }
 

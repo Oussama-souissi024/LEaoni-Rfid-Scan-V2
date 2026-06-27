@@ -86,7 +86,11 @@ public class SupabaseService : IDataService
             _currentProfile = await GetProfileAsync(session.User.Id);
             return _currentProfile is not null;
         }
-        catch { return false; }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[SupabaseService] TryRestoreSessionAsync failed: {ex}");
+            return false;
+        }
     }
 
 
@@ -438,8 +442,9 @@ public class SupabaseService : IDataService
 
             return null;
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine($"[SupabaseService] CheckFirstLoginStatusAsync failed for {email}: {ex}");
             return null;
         }
     }
@@ -612,7 +617,11 @@ public class SupabaseService : IDataService
                 .Single();
             return response;
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[SupabaseService] GetActiveMaintenanceAsync failed for machineId={machineId}: {ex}");
+            return null;
+        }
     }
 
     // 🎓 Pédagogie PFE : Historique des maintenances (pour les rapports)

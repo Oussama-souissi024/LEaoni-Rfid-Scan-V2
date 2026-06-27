@@ -66,7 +66,10 @@ public class ExcelService
                     YearOfConstruction      = installDate != default ? installDate.Year : DateTime.Now.Year
                 });
             }
-            catch { /* Skip malformed rows */ }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ExcelService] Skipping malformed row {row.RowNumber()}: {ex.Message}");
+            }
         }
 
         return machines;

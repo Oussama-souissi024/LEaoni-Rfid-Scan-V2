@@ -46,6 +46,10 @@ public partial class AdminViewModel : BaseViewModel
             Users.Clear();
             foreach (var u in usersList) Users.Add(u);
         }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Failed to load data: {ex.Message}", "OK");
+        }
         finally { IsBusy = false; }
     }
 
@@ -123,6 +127,10 @@ public partial class AdminViewModel : BaseViewModel
                 File  = new ShareFile(targetPath)
             });
         }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Failed to generate template: {ex.Message}", "OK");
+        }
         finally { IsBusy = false; }
     }
 
@@ -132,7 +140,14 @@ public partial class AdminViewModel : BaseViewModel
         bool confirm = await Shell.Current.DisplayAlert("Confirm", $"Delete {machine.Name}?", "Yes", "No");
         if (!confirm) return;
 
-        await _supabase.DeleteMachineAsync(machine);
-        Machines.Remove(machine);
+        try
+        {
+            await _supabase.DeleteMachineAsync(machine);
+            Machines.Remove(machine);
+        }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("Error", $"Failed to delete machine: {ex.Message}", "OK");
+        }
     }
 }
