@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LeoniRFID.Helpers;
 using LeoniRFID.Models;
 using LeoniRFID.Services;
 using System.Collections.ObjectModel;
@@ -39,12 +40,10 @@ public partial class AdminViewModel : BaseViewModel
         try
         {
             var machines = await _supabase.GetAllMachinesAsync();
-            Machines.Clear();
-            foreach (var m in machines) Machines.Add(m);
+            Machines.ReplaceWith(machines);
 
             var usersList = await _supabase.GetAllProfilesAsync();
-            Users.Clear();
-            foreach (var u in usersList) Users.Add(u);
+            Users.ReplaceWith(usersList);
         }
         finally { IsBusy = false; }
     }

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LeoniRFID.Helpers;
 using LeoniRFID.Models;
 using LeoniRFID.Services;
 using System.Collections.ObjectModel;
@@ -72,8 +73,7 @@ public partial class DashboardViewModel : BaseViewModel
 
             // Événements récents
             var events = await _supabase.GetRecentEventsAsync(10);
-            RecentEvents.Clear();
-            foreach (var e in events) RecentEvents.Add(e);
+            RecentEvents.ReplaceWith(events);
 
             SyncStatus = "✅ Data up to date";
             LastSyncTime = DateTime.Now.ToString("HH:mm:ss");
