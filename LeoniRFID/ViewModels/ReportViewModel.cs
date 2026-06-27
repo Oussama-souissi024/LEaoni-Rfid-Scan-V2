@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LeoniRFID.Helpers;
 using LeoniRFID.Models;
 using LeoniRFID.Services;
 using System.Collections.ObjectModel;
@@ -64,9 +65,7 @@ public partial class ReportViewModel : BaseViewModel
             if (SelectedStatus != "All")
                 query = query.Where(m => m.EquipmentStatus == SelectedStatus);
 
-            FilteredMachines.Clear();
-            foreach (var m in query.OrderBy(x => x.StandardEquipmentName))
-                FilteredMachines.Add(m);
+            FilteredMachines.ReplaceWith(query.OrderBy(x => x.StandardEquipmentName));
             
             if (FilteredMachines.Count == 0)
                 SetError("No results for these filters.");
@@ -103,9 +102,7 @@ public partial class ReportViewModel : BaseViewModel
             }
 
             // 4. Remplir la collection
-            MaintenanceSessions.Clear();
-            foreach (var s in filtered)
-                MaintenanceSessions.Add(s);
+            MaintenanceSessions.ReplaceWith(filtered);
 
             // 5. Calculer les statistiques
             var completed = filtered.Where(s => s.DurationMinutes.HasValue).ToList();

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LeoniRFID.Helpers;
 using LeoniRFID.Models;
 using LeoniRFID.Services;
 using System.Collections.ObjectModel;
@@ -44,9 +45,7 @@ public partial class UserManagementViewModel : BaseViewModel
         try
         {
             var users = await _supabase.GetAllUsersAsync();
-            Users.Clear();
-            foreach (var user in users)
-                Users.Add(user);
+            Users.ReplaceWith(users);
         }
         catch (Exception ex)
         {

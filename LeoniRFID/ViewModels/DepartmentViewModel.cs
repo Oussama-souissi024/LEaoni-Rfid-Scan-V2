@@ -45,9 +45,7 @@ public partial class DepartmentViewModel : BaseViewModel
         try
         {
             var depts = await _supabase.GetDepartmentsAsync();
-            Departments.Clear();
-            foreach (var d in depts.OrderBy(d => d.Code))
-                Departments.Add(d);
+            Departments.ReplaceWith(depts.OrderBy(d => d.Code));
         }
         catch (Exception ex)
         {

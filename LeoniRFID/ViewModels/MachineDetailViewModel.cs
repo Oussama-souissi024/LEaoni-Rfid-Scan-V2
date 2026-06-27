@@ -4,6 +4,7 @@ using LeoniRFID.Helpers;
 using LeoniRFID.Models;
 using LeoniRFID.Services;
 using System.Collections.ObjectModel;
+using static LeoniRFID.Helpers.ScanEventFactory;
 
 namespace LeoniRFID.ViewModels;
 
@@ -66,8 +67,7 @@ public partial class MachineDetailViewModel : BaseViewModel
             EditNotes      = Machine.Notes ?? string.Empty;
 
             var events = await _supabase.GetEventsByMachineAsync(MachineId);
-            Events.Clear();
-            foreach (var e in events) Events.Add(e);
+            Events.ReplaceWith(events);
         }
         finally { IsBusy = false; }
     }
@@ -97,16 +97,8 @@ public partial class MachineDetailViewModel : BaseViewModel
             await _supabase.SaveMachineAsync(Machine);
 
             // Traçabilité : enregistrer l'événement
-            var scanEvent = new ScanEvent
-            {
-                TagId = Machine.TagReference,
-                MachineId = Machine.Id,
-                UserId = _supabase.CurrentProfile?.Id,
-                EventType = newStatus,
-                Notes = $"Status changed: {oldStatus} → {newStatus}",
-                Timestamp = DateTime.UtcNow
-            };
-            await _supabase.SaveScanEventAsync(scanEvent);
+            await CreateAndSaveAsync(_supabase, Machine.TagReference, Machine.Id,
+                newStatus, $"Status changed: {oldStatus} → {newStatus}", scannerId: null);
 
             await Shell.Current.DisplayAlert("Success",
                 $"✅ Status updated: {newStatus}", "OK");

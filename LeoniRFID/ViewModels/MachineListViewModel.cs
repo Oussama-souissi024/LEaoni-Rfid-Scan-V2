@@ -58,10 +58,7 @@ public partial class MachineListViewModel : BaseViewModel
                 .OrderBy(p => p)
                 .ToList();
 
-            DepartmentOptions.Clear();
-            DepartmentOptions.Add("All");
-            foreach (var p in plants)
-                DepartmentOptions.Add(p);
+            DepartmentOptions.ReplaceWith(new[] { "All" }.Concat(plants));
 
             ApplyFilters();
         }
@@ -95,9 +92,7 @@ public partial class MachineListViewModel : BaseViewModel
                 m.SerialNumber.Contains(search, StringComparison.OrdinalIgnoreCase));
         }
 
-        Machines.Clear();
-        foreach (var m in filtered.OrderBy(x => x.StandardEquipmentName))
-            Machines.Add(m);
+        Machines.ReplaceWith(filtered.OrderBy(x => x.StandardEquipmentName));
     }
 
     [RelayCommand]

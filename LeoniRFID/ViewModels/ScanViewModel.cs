@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using LeoniRFID.Helpers;
 using LeoniRFID.Models;
 using LeoniRFID.Services;
+using static LeoniRFID.Helpers.ScanEventFactory;
 
 namespace LeoniRFID.ViewModels;
 
@@ -22,6 +23,9 @@ public partial class ScanViewModel : BaseViewModel
         _rfid = rfid;
         Title  = "RFID Scanner";
         _rfid.TagScanned += OnTagScanned;
+
+        _maintenanceTimerService.TimerTick += elapsed => MaintenanceTimer = elapsed;
+        _maintenanceTimerService.ActiveChanged += active => IsMaintenanceActive = active;
     }
 
     // ── Propriétés Observables (liées au XAML par Data Binding) ──────────
@@ -45,8 +49,8 @@ public partial class ScanViewModel : BaseViewModel
     // ── Timer de maintenance (persistant depuis la DB) ──────────────────
     [ObservableProperty] private bool   _isMaintenanceActive;
     [ObservableProperty] private string _maintenanceTimer = "00:00:00";
+    private readonly MaintenanceTimerService _maintenanceTimerService = new();
     private MaintenanceSession? _currentSession;
-    private System.Timers.Timer? _timer;
 
     // ── Formulaire d'enregistrement nouvelle machine ────────────────────
     [ObservableProperty] private bool   _showRegisterForm;
@@ -67,7 +71,8 @@ public partial class ScanViewModel : BaseViewModel
         ScanStatusText = "Reading...";
         ScannedEpc     = string.Empty;
         ErrorMessage   = string.Empty;
-        StopTimer();
+        _maintenanceTimerService.Stop();
+        MaintenanceTimer = "00:00:00";
         UpdateButtonVisibility();
         _rfid.StartListening();
     }
@@ -132,21 +137,12 @@ public partial class ScanViewModel : BaseViewModel
             // 3. Enregistrement de la Traçabilité (ScanEvent)
             if (FoundMachine is not null)
             {
-                var scanEvent = new ScanEvent
-                {
-                    TagId = epc,
-                    MachineId = FoundMachine.Id,
-                    UserId = _supabase.CurrentProfile?.Id,
-                    EventType = "Scan",
-                    Timestamp = DateTime.UtcNow,
-                    ScannerId = Constants.AllowedScannerId
-                };
-                await _supabase.SaveScanEventAsync(scanEvent);
+                await CreateAndSaveAsync(_supabase, epc, FoundMachine.Id, "Scan");
 
                 // 4. Si une maintenance est en cours, reprendre le timer
                 if (FoundMachine.EquipmentStatus == Constants.StatusInMaintenance)
                 {
-                    await ResumeTimerFromDbAsync();
+                    await ResumeMaintenanceTimerAsync();
                 }
 
                 // 5. 🔧 Proposition automatique de maintenance
@@ -213,17 +209,8 @@ public partial class ScanViewModel : BaseViewModel
             // Traçabilité
             if (FoundMachine is not null)
             {
-                var scanEvent = new ScanEvent
-                {
-                    TagId = ScannedEpc,
-                    MachineId = FoundMachine.Id,
-                    UserId = _supabase.CurrentProfile?.Id,
-                    EventType = "Registered",
-                    Notes = $"New machine registered: {NewMachineName}",
-                    Timestamp = DateTime.UtcNow,
-                    ScannerId = Constants.AllowedScannerId
-                };
-                await _supabase.SaveScanEventAsync(scanEvent);
+                await CreateAndSaveAsync(_supabase, ScannedEpc, FoundMachine.Id,
+                    "Registered", $"New machine registered: {NewMachineName}");
             }
 
             ScanStatusText = $"✅ Machine '{NewMachineName}' registered!";
@@ -258,17 +245,8 @@ public partial class ScanViewModel : BaseViewModel
             FoundMachine.EquipmentStatus = Constants.StatusBroken;
             await _supabase.SaveMachineAsync(FoundMachine);
 
-            var scanEvent = new ScanEvent
-            {
-                TagId = FoundMachine.TagReference,
-                MachineId = FoundMachine.Id,
-                UserId = _supabase.CurrentProfile?.Id,
-                EventType = Constants.StatusBroken,
-                Notes = "Machine reported as defective by technician",
-                Timestamp = DateTime.UtcNow,
-                ScannerId = Constants.AllowedScannerId
-            };
-            await _supabase.SaveScanEventAsync(scanEvent);
+            await CreateAndSaveAsync(_supabase, FoundMachine.TagReference, FoundMachine.Id,
+                Constants.StatusBroken, "Machine reported as defective by technician");
 
             SetSuccess("🔴 Machine reported as defective");
             OnPropertyChanged(nameof(FoundMachine));
@@ -300,20 +278,11 @@ public partial class ScanViewModel : BaseViewModel
                 FoundMachine.Id, _supabase.CurrentProfile?.Id);
 
             // 3. Enregistrer la traçabilité
-            var scanEvent = new ScanEvent
-            {
-                TagId = FoundMachine.TagReference,
-                MachineId = FoundMachine.Id,
-                UserId = _supabase.CurrentProfile?.Id,
-                EventType = Constants.StatusInMaintenance,
-                Notes = "Maintenance started",
-                Timestamp = DateTime.UtcNow,
-                ScannerId = Constants.AllowedScannerId
-            };
-            await _supabase.SaveScanEventAsync(scanEvent);
+            await CreateAndSaveAsync(_supabase, FoundMachine.TagReference, FoundMachine.Id,
+                Constants.StatusInMaintenance, "Maintenance started");
 
             // 4. Démarrer le timer visuel
-            StartTimer();
+            _maintenanceTimerService.Start(_currentSession);
 
             SetSuccess("🔧 Maintenance in progress — Timer started");
             OnPropertyChanged(nameof(FoundMachine));
@@ -337,7 +306,8 @@ public partial class ScanViewModel : BaseViewModel
             if (!confirm) return;
 
             // 1. Arrêter le timer
-            StopTimer();
+            _maintenanceTimerService.Stop();
+            MaintenanceTimer = "00:00:00";
 
             // 2. Clôturer la session en DB (calcule la durée)
             await _supabase.EndMaintenanceAsync(_currentSession);
@@ -347,17 +317,8 @@ public partial class ScanViewModel : BaseViewModel
             await _supabase.SaveMachineAsync(FoundMachine);
 
             // 4. Traçabilité
-            var scanEvent = new ScanEvent
-            {
-                TagId = FoundMachine.TagReference,
-                MachineId = FoundMachine.Id,
-                UserId = _supabase.CurrentProfile?.Id,
-                EventType = Constants.StatusRunning,
-                Notes = $"Maintenance ended — Duration: {_currentSession.DurationDisplay}",
-                Timestamp = DateTime.UtcNow,
-                ScannerId = Constants.AllowedScannerId
-            };
-            await _supabase.SaveScanEventAsync(scanEvent);
+            await CreateAndSaveAsync(_supabase, FoundMachine.TagReference, FoundMachine.Id,
+                Constants.StatusRunning, $"Maintenance ended — Duration: {_currentSession.DurationDisplay}");
 
             SetSuccess($"✅ Maintenance ended — Duration: {_currentSession.DurationDisplay}");
             _currentSession = null;
@@ -392,17 +353,8 @@ public partial class ScanViewModel : BaseViewModel
 
             await _supabase.SaveMachineAsync(FoundMachine);
 
-            var scanEvent = new ScanEvent
-            {
-                TagId = FoundMachine.TagReference,
-                MachineId = FoundMachine.Id,
-                UserId = _supabase.CurrentProfile?.Id,
-                EventType = status,
-                Notes = $"Status changed to {status} from PDA",
-                Timestamp = DateTime.UtcNow,
-                ScannerId = Constants.AllowedScannerId
-            };
-            await _supabase.SaveScanEventAsync(scanEvent);
+            await CreateAndSaveAsync(_supabase, FoundMachine.TagReference, FoundMachine.Id,
+                status, $"Status changed to {status} from PDA");
 
             SetSuccess($"Status updated: {status}");
             OnPropertyChanged(nameof(FoundMachine));
@@ -419,55 +371,16 @@ public partial class ScanViewModel : BaseViewModel
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    //  TIMER DE MAINTENANCE (Persistant depuis la DB)
+    //  TIMER DE MAINTENANCE (delegated to MaintenanceTimerService)
     // ══════════════════════════════════════════════════════════════════════
 
-    // 🎓 Pédagogie PFE : Timer Persistant
-    // Le timer n'utilise PAS un DateTime local. Il calcule toujours
-    // la différence entre DateTime.UtcNow et _currentSession.StartedAt (en DB).
-    // Ainsi, si l'app est fermée et rouverte, le timer reprend là où il était.
-
-    private void StartTimer()
-    {
-        IsMaintenanceActive = true;
-        _timer = new System.Timers.Timer(1000); // Tick toutes les secondes
-        _timer.Elapsed += (s, e) => UpdateTimerDisplay();
-        _timer.Start();
-        UpdateTimerDisplay();
-    }
-
-    private void StopTimer()
-    {
-        _timer?.Stop();
-        _timer?.Dispose();
-        _timer = null;
-        IsMaintenanceActive = false;
-        MaintenanceTimer = "00:00:00";
-    }
-
-    private void UpdateTimerDisplay()
-    {
-        if (_currentSession is null) return;
-        // ⚠️ StartedAt revient de Supabase en heure locale → convertir en UTC
-        var startUtc = _currentSession.StartedAt.ToUniversalTime();
-        var elapsed = DateTime.UtcNow - startUtc;
-        // 🎓 MainThread.BeginInvokeOnMainThread est nécessaire car le Timer
-        // tourne sur un thread secondaire, et le XAML ne peut être mis à jour
-        // que depuis le thread principal (UI Thread).
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            MaintenanceTimer = elapsed.ToString(@"hh\:mm\:ss");
-        });
-    }
-
-    // 🎓 Reprise du timer depuis la DB (si l'app a été fermée pendant une maintenance)
-    private async Task ResumeTimerFromDbAsync()
+    private async Task ResumeMaintenanceTimerAsync()
     {
         if (FoundMachine is null) return;
         _currentSession = await _supabase.GetActiveMaintenanceAsync(FoundMachine.Id);
         if (_currentSession is not null)
         {
-            StartTimer();
+            _maintenanceTimerService.Start(_currentSession);
         }
     }
 
@@ -489,15 +402,9 @@ public partial class ScanViewModel : BaseViewModel
         CanEndMaintenance = IsMaintenanceAgent && status == Constants.StatusInMaintenance;
     }
 
-    // 🎓 Très important : libérer le matériel et le timer quand la page disparaît
     public void OnDisappearing()
     {
         _rfid.StopListening();
-        // Note : on ne stoppe PAS le timer ici ! La maintenance continue
-        // même si on quitte la page. Le timer sera repris via ResumeTimerFromDbAsync
-        // quand l'agent revient sur la page et re-scanne la machine.
-        _timer?.Stop();
-        _timer?.Dispose();
-        _timer = null;
+        _maintenanceTimerService.Pause();
     }
 }

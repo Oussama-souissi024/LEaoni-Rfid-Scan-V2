@@ -52,20 +52,15 @@ public partial class MaintenanceViewModel : BaseViewModel
                 .Where(m => m.EquipmentStatus == Constants.StatusInMaintenance)
                 .OrderBy(m => m.StandardEquipmentName).ToList();
 
-            BrokenMachines.Clear();
-            foreach (var m in broken) BrokenMachines.Add(m);
-
-            InMaintenanceMachines.Clear();
-            foreach (var m in inMaint) InMaintenanceMachines.Add(m);
+            BrokenMachines.ReplaceWith(broken);
+            InMaintenanceMachines.ReplaceWith(inMaint);
 
             BrokenCount = broken.Count;
             InMaintenanceCount = inMaint.Count;
 
             // Charger l'historique des maintenances récentes (terminées)
             var history = await _supabase.GetMaintenanceHistoryAsync();
-            RecentSessions.Clear();
-            foreach (var s in history.Where(s => !s.IsActive).Take(15))
-                RecentSessions.Add(s);
+            RecentSessions.ReplaceWith(history.Where(s => !s.IsActive).Take(15));
         }
         finally { IsBusy = false; }
     }

@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using LeoniRFID.Helpers;
 using LeoniRFID.Models;
 using LeoniRFID.Services;
-using System.Timers;
+using static LeoniRFID.Helpers.ScanEventFactory;
 
 namespace LeoniRFID.ViewModels;
 
@@ -18,10 +18,15 @@ public partial class MaintenanceSessionViewModel : BaseViewModel
 {
     private readonly IDataService _supabase;
 
+    private readonly MaintenanceTimerService _maintenanceTimerService = new();
+
     public MaintenanceSessionViewModel(IDataService supabase)
     {
         _supabase = supabase;
         Title = "Maintenance Session";
+
+        _maintenanceTimerService.TimerTick += elapsed => MaintenanceTimer = elapsed;
+        _maintenanceTimerService.ActiveChanged += active => IsMaintenanceActive = active;
     }
 
     // ── Paramètre de navigation (ID machine passé par QueryProperty) ──
@@ -37,7 +42,6 @@ public partial class MaintenanceSessionViewModel : BaseViewModel
     [ObservableProperty] private string _statusLabel = "";
     [ObservableProperty] private Color  _statusColor = Colors.Gray;
     private MaintenanceSession? _currentSession;
-    private System.Timers.Timer? _timer;
 
     // ══════════════════════════════════════════════════════════════════════
     //  CHARGEMENT : appelé quand la page s'affiche
@@ -64,18 +68,17 @@ public partial class MaintenanceSessionViewModel : BaseViewModel
             Title = Machine.StandardEquipmentName;
 
             // 2. Déterminer l'état et configurer l'UI
-            StopTimer();
+            _maintenanceTimerService.Stop();
             if (Machine.EquipmentStatus == Constants.StatusInMaintenance)
             {
                 // Machine déjà en maintenance → reprendre le chrono
                 _currentSession = await _supabase.GetActiveMaintenanceAsync(Machine.Id);
                 if (_currentSession is not null)
                 {
-                    IsMaintenanceActive = true;
                     CanStartMaintenance = false;
                     StatusLabel = "🔧 Maintenance in progress";
                     StatusColor = Color.FromArgb("#F39C12");
-                    StartTimer();
+                    _maintenanceTimerService.Start(_currentSession);
                 }
             }
             else if (Machine.EquipmentStatus == Constants.StatusBroken)
@@ -138,19 +141,12 @@ public partial class MaintenanceSessionViewModel : BaseViewModel
                 _currentSession.Notes = notes;
 
             // 3. Traçabilité
-            var scanEvent = new ScanEvent
-            {
-                TagId = Machine.TagReference,
-                MachineId = Machine.Id,
-                UserId = _supabase.CurrentProfile?.Id,
-                EventType = Constants.StatusInMaintenance,
-                Notes = $"Maintenance started — {(string.IsNullOrWhiteSpace(notes) ? "No notes" : notes)}",
-                Timestamp = DateTime.UtcNow
-            };
-            await _supabase.SaveScanEventAsync(scanEvent);
+            await CreateAndSaveAsync(_supabase, Machine.TagReference, Machine.Id,
+                Constants.StatusInMaintenance,
+                $"Maintenance started — {(string.IsNullOrWhiteSpace(notes) ? "No notes" : notes)}");
 
             // 4. Démarrer le timer visuel
-            StartTimer();
+            _maintenanceTimerService.Start(_currentSession);
             CanStartMaintenance = false;
             StatusLabel = "🔧 Maintenance in progress";
             StatusColor = Color.FromArgb("#F39C12");
@@ -188,7 +184,7 @@ public partial class MaintenanceSessionViewModel : BaseViewModel
             if (closingNotes is null) return; // Annulé
 
             // 1. Stopper le timer
-            StopTimer();
+            _maintenanceTimerService.Stop();
 
             // 2. Clôturer la session en DB avec les notes
             var startNotes = _currentSession.Notes ?? "";
@@ -202,16 +198,9 @@ public partial class MaintenanceSessionViewModel : BaseViewModel
             await _supabase.SaveMachineAsync(Machine);
 
             // 4. Traçabilité
-            var scanEvent = new ScanEvent
-            {
-                TagId = Machine.TagReference,
-                MachineId = Machine.Id,
-                UserId = _supabase.CurrentProfile?.Id,
-                EventType = Constants.StatusActive,
-                Notes = $"Maintenance ended — Duration: {_currentSession.DurationDisplay} — {closingNotes}",
-                Timestamp = DateTime.UtcNow
-            };
-            await _supabase.SaveScanEventAsync(scanEvent);
+            await CreateAndSaveAsync(_supabase, Machine.TagReference, Machine.Id,
+                Constants.StatusActive,
+                $"Maintenance ended — Duration: {_currentSession.DurationDisplay} — {closingNotes}");
 
             await Shell.Current.DisplayAlert("Success",
                 $"✅ Maintenance ended!\n\nMachine: {Machine.StandardEquipmentName}\nDuration: {_currentSession.DurationDisplay}", "OK");
@@ -235,47 +224,12 @@ public partial class MaintenanceSessionViewModel : BaseViewModel
     [RelayCommand]
     private async Task GoBackAsync()
     {
-        StopTimer();
+        _maintenanceTimerService.Stop();
         await Shell.Current.GoToAsync("..");
-    }
-
-    // ══════════════════════════════════════════════════════════════════════
-    //  TIMER PERSISTANT
-    // ══════════════════════════════════════════════════════════════════════
-
-    private void StartTimer()
-    {
-        IsMaintenanceActive = true;
-        _timer = new System.Timers.Timer(1000);
-        _timer.Elapsed += (s, e) => UpdateTimerDisplay();
-        _timer.Start();
-        UpdateTimerDisplay();
-    }
-
-    private void StopTimer()
-    {
-        _timer?.Stop();
-        _timer?.Dispose();
-        _timer = null;
-        IsMaintenanceActive = false;
-    }
-
-    private void UpdateTimerDisplay()
-    {
-        if (_currentSession is null) return;
-        // ⚠️ StartedAt revient de Supabase en heure locale → convertir en UTC
-        var startUtc = _currentSession.StartedAt.ToUniversalTime();
-        var elapsed = DateTime.UtcNow - startUtc;
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            MaintenanceTimer = elapsed.ToString(@"hh\:mm\:ss");
-        });
     }
 
     public void OnDisappearing()
     {
-        _timer?.Stop();
-        _timer?.Dispose();
-        _timer = null;
+        _maintenanceTimerService.Pause();
     }
 }
