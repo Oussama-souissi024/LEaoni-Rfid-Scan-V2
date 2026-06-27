@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Moq" Version="4.20.72" />
+    <PackageReference Include="ClosedXML" Version="0.104.2" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="supabase-csharp" Version="0.16.2" />
+    <PackageReference Include="sqlite-net-pcl" Version="1.9.172" />
+    <PackageReference Include="SQLitePCLRaw.bundle_green" Version="2.1.10" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+  </ItemGroup>
+
+  <!-- Include source files from the main project that are testable without MAUI -->
+  <ItemGroup>
+    <Compile Include="../LeoniRFID/Models/Machine.cs" Link="Sources/Models/Machine.cs" />
+    <Compile Include="../LeoniRFID/Models/Profile.cs" Link="Sources/Models/Profile.cs" />
+    <Compile Include="../LeoniRFID/Models/ScanEvent.cs" Link="Sources/Models/ScanEvent.cs" />
+    <Compile Include="../LeoniRFID/Models/MaintenanceSession.cs" Link="Sources/Models/MaintenanceSession.cs" />
+    <Compile Include="../LeoniRFID/Models/Department.cs" Link="Sources/Models/Department.cs" />
+    <Compile Include="../LeoniRFID/Models/Local/LocalMachine.cs" Link="Sources/Models/Local/LocalMachine.cs" />
+    <Compile Include="../LeoniRFID/Models/Local/LocalProfile.cs" Link="Sources/Models/Local/LocalProfile.cs" />
+    <Compile Include="../LeoniRFID/Models/Local/LocalScanEvent.cs" Link="Sources/Models/Local/LocalScanEvent.cs" />
+    <Compile Include="../LeoniRFID/Models/Local/LocalMaintenanceSession.cs" Link="Sources/Models/Local/LocalMaintenanceSession.cs" />
+    <Compile Include="../LeoniRFID/Models/Local/LocalDepartment.cs" Link="Sources/Models/Local/LocalDepartment.cs" />
+    <Compile Include="../LeoniRFID/Services/IRfidService.cs" Link="Sources/Services/IRfidService.cs" />
+    <Compile Include="../LeoniRFID/Services/RfidService.cs" Link="Sources/Services/RfidService.cs" />
+    <Compile Include="../LeoniRFID/Services/IDataService.cs" Link="Sources/Services/IDataService.cs" />
+    <Compile Include="../LeoniRFID/Services/ExcelService.cs" Link="Sources/Services/ExcelService.cs" />
+    <Compile Include="../LeoniRFID/Helpers/Constants.cs" Link="Sources/Helpers/Constants.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>
